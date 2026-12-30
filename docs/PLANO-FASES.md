@@ -150,6 +150,17 @@ Escopo:
 
 Pronto quando: a biblioteca do Pad2PS 1.x é importada ou escaneada, as capas aparecem e os jogos lançam.
 
+Entregue em 30/12/2026:
+
+- Modelo com uma entrada por jogo e histórico de origens; biblioteca local persistente separada das configurações.
+- Scanner no processo principal: Steam, Heroic (Epic e GOG), Lutris (via `sqlite3` ou YAML), ROMs em pastas comuns de emuladores e pastas manuais; importação de `jogos.json` do Pad2PS 1.x com preservação de tempo, favoritos e capas.
+- Capas: capa do CDN da Steam para jogos Steam, busca na SteamGridDB (com `STEAMGRIDDB_API_KEY`) e no libretro (jogos de emulador), URL manual e envio de imagem; arte gerada como reserva quando a imagem falha.
+- Biblioteca com busca, filtro por origem, ordenação (A-Z, recentes, mais jogados, adicionados) e favoritos, com a mesma barra no Modo Desktop e no Big Picture.
+- Página do jogo com capa, informações, tempo jogado, último acesso, sessões, histórico de origens, comando, favoritar, editar, trocar capa, remover com confirmação e jogar.
+- Adicionar e editar jogo com plataforma, gênero, ano, descrição, comando, argumentos, pasta de trabalho, URL de lançamento e capa.
+- Lançamento pelo Electron com detecção de fechamento e registro de sessão para processos diretos; aberturas por protocolo (Steam, Heroic, Lutris) registram o último acesso e avisam que o tempo não é contado. Botão para encerrar o jogo em execução.
+- Configurações > Biblioteca: abas Pastas (pastas manuais) e Scanner (escanear e importar do Pad2PS 1.x) funcionais. Metadata e Removidos ficam para a Fase 4.
+
 ### Fase 3 — Big Picture completo
 
 Escopo (em partes pequenas):
@@ -247,7 +258,7 @@ Fase 8  Extras e empacotamento
 | --- | --- |
 | 0 — Fundação e dois modos | Concluída (30/12/2026) |
 | 1 — Configurações | Concluída (30/12/2026) |
-| 2 — Núcleo da biblioteca | Não iniciada |
+| 2 — Núcleo da biblioteca | Concluída (30/12/2026) |
 | 3 — Big Picture completo | Não iniciada |
 | 4 — Biblioteca avançada | Não iniciada |
 | 5 — Sessões e estatísticas | Não iniciada |

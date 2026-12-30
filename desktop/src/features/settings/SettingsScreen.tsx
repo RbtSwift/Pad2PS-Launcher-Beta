@@ -6,10 +6,12 @@ import {
   Download,
   ExternalLink,
   Folder,
+  FolderPlus,
   Gamepad2,
   Info,
   Library,
   Palette,
+  RefreshCw,
   RotateCcw,
   Search,
   Settings,
@@ -17,16 +19,19 @@ import {
   Star,
   Upload,
   Volume2,
+  X,
   type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import type { AppSettings } from '@/core/models';
 import {
   DEFAULT_SETTINGS,
+  LIBRARY_KEY,
   STORAGE_KEY,
   isHexColor,
   normalizeSettings,
 } from '@/core/storage';
+import type { ImportSummary, ScanSummary } from '@/modes/types';
 import { THEMES, getTheme } from '@/core/themes';
 import { soundEngine } from '@/services/sound';
 import {
@@ -159,10 +164,8 @@ const PLACEHOLDERS: Record<string, { titleKey: string; descKey: string }> = {
     titleKey: 'placeholder.phase8',
     descKey: 'placeholder.phase8.performance',
   },
-  'library/folders': { titleKey: 'placeholder.phase2', descKey: 'placeholder.phase2.lib' },
-  'library/scanner': { titleKey: 'placeholder.phase2', descKey: 'placeholder.phase2.lib' },
-  'library/metadata': { titleKey: 'placeholder.phase2', descKey: 'placeholder.phase2.lib' },
-  'library/removed': { titleKey: 'placeholder.phase2', descKey: 'placeholder.phase2.removed' },
+  'library/metadata': { titleKey: 'placeholder.phase4', descKey: 'placeholder.phase4.metadata' },
+  'library/removed': { titleKey: 'placeholder.phase4', descKey: 'placeholder.phase4.removed' },
   'emulators/catalog': {
     titleKey: 'placeholder.phase7',
     descKey: 'placeholder.phase7.emulators',
@@ -196,6 +199,10 @@ interface SettingsScreenProps {
   onChange: (next: AppSettings) => void;
   onResetAll: () => void;
   onImport: (next: AppSettings) => void;
+  folders: string[];
+  onFoldersChange: (next: string[]) => void;
+  onScan: () => Promise<ScanSummary>;
+  onImportPad2ps: (raw: unknown) => ImportSummary;
 }
 
 export function SettingsScreen({
@@ -205,6 +212,10 @@ export function SettingsScreen({
   onChange,
   onResetAll,
   onImport,
+  folders,
+  onFoldersChange,
+  onScan,
+  onImportPad2ps,
 }: SettingsScreenProps) {
   const [activeSection, setActiveSection] = useState<SectionId>('general');
   const [activeTab, setActiveTab] = useState<Record<SectionId, string>>(() => {
@@ -277,6 +288,12 @@ export function SettingsScreen({
   const renderTabContent = () => {
     const key = `${activeSection}/${currentTab}`;
 
+    if (key === 'library/folders') {
+      return <FoldersPanel t={t} folders={folders} onFoldersChange={onFoldersChange} />;
+    }
+    if (key === 'library/scanner') {
+      return <ScannerPanel t={t} onScan={onScan} onImportPad2ps={onImportPad2ps} />;
+    }
     if (currentTab === 'test') return <ControllerTester t={t} />;
     if (currentTab === 'backup') {
       return <BackupPanel settings={settings} t={t} onImport={onImport} />;
@@ -1109,13 +1126,267 @@ function BackupPanel({
   );
 }
 
+function FoldersPanel({
+  t,
+  folders,
+  onFoldersChange,
+}: {
+  t: (key: string) => string;
+  folders: string[];
+  onFoldersChange: (next: string[]) => void;
+}) {
+  const [pathInput, setPathInput] = useState('');
+  const [error, setError] = useState(false);
+  const canPick = Boolean(window.pad2ps?.chooseFolder);
+
+  const addFolder = async () => {
+    if (canPick) {
+      const result = await window.pad2ps?.chooseFolder();
+      if (result?.path) onFoldersChange([...folders, result.path]);
+      return;
+    }
+    const value = pathInput.trim();
+    if (!value) {
+      setError(true);
+      return;
+    }
+    onFoldersChange([...folders, value]);
+    setPathInput('');
+    setError(false);
+  };
+
+  return (
+    <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]/70 p-5">
+      <h3 className="font-display text-lg font-bold text-[var(--text-primary)]">
+        {t('library.folders.title')}
+      </h3>
+      <p className="mt-1 max-w-2xl text-sm leading-relaxed text-[var(--text-secondary)]">
+        {t('library.folders.desc')}
+      </p>
+
+      {folders.length === 0 ? (
+        <p className="mt-4 rounded-xl border border-dashed border-[var(--border-subtle)] p-4 text-sm text-[var(--text-secondary)]">
+          {t('library.folders.empty')}
+        </p>
+      ) : (
+        <ul className="mt-4 space-y-2">
+          {folders.map((folder) => (
+            <li
+              key={folder}
+              className="flex items-center gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-deep)]/45 px-3 py-2"
+            >
+              <Folder size={15} className="shrink-0 text-[var(--accent)]" />
+              <span className="font-mono-tech min-w-0 flex-1 truncate text-xs text-[var(--text-primary)]">
+                {folder}
+              </span>
+              <button
+                type="button"
+                data-spatial="true"
+                aria-label={`${t('library.folders.remove')}: ${folder}`}
+                title={t('library.folders.remove')}
+                onClick={() => onFoldersChange(folders.filter((item) => item !== folder))}
+                className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-[var(--border-subtle)] text-[var(--text-secondary)] transition-colors hover:border-red-400/60 hover:text-red-400"
+              >
+                <X size={14} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        {canPick ? (
+          <button
+            type="button"
+            data-spatial="true"
+            onClick={addFolder}
+            className="flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-white transition-transform hover:scale-[1.03]"
+            style={{ background: 'linear-gradient(135deg, var(--accent), var(--accent-2))' }}
+          >
+            <FolderPlus size={16} />
+            <span>{t('library.folders.add')}</span>
+          </button>
+        ) : (
+          <>
+            <input
+              type="text"
+              value={pathInput}
+              onChange={(event) => setPathInput(event.target.value)}
+              placeholder={t('library.folders.pathPlaceholder')}
+              aria-label={t('library.folders.pathPlaceholder')}
+              className="min-w-0 flex-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-deep)]/60 px-3 py-2.5 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--accent)]"
+            />
+            <button
+              type="button"
+              data-spatial="true"
+              onClick={addFolder}
+              className="flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-white transition-transform hover:scale-[1.03]"
+              style={{ background: 'linear-gradient(135deg, var(--accent), var(--accent-2))' }}
+            >
+              <FolderPlus size={16} />
+              <span>{t('library.folders.add')}</span>
+            </button>
+          </>
+        )}
+      </div>
+      {error && <p className="mt-2 text-xs text-red-400">{t('library.folders.pathPlaceholder')}</p>}
+    </div>
+  );
+}
+
+function ScannerPanel({
+  t,
+  onScan,
+  onImportPad2ps,
+}: {
+  t: (key: string) => string;
+  onScan: () => Promise<ScanSummary>;
+  onImportPad2ps: (raw: unknown) => ImportSummary;
+}) {
+  const [running, setRunning] = useState(false);
+  const [summary, setSummary] = useState<ScanSummary | null>(null);
+  const [importMessage, setImportMessage] = useState<{
+    kind: 'ok' | 'error';
+    text: string;
+  } | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const runScan = async () => {
+    if (running) return;
+    setRunning(true);
+    setSummary(null);
+    try {
+      const result = await onScan();
+      setSummary(result);
+    } finally {
+      setRunning(false);
+    }
+  };
+
+  const onImportFile = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed: unknown = JSON.parse(text);
+      const result = onImportPad2ps(parsed);
+      if (result.ok) {
+        setImportMessage({
+          kind: 'ok',
+          text: t('library.scanner.importResult')
+            .replace('{total}', String(result.total))
+            .replace('{added}', String(result.added))
+            .replace('{updated}', String(result.updated)),
+        });
+      } else {
+        setImportMessage({ kind: 'error', text: t(result.messageKey ?? 'library.scanner.importError') });
+      }
+    } catch {
+      setImportMessage({ kind: 'error', text: t('library.scanner.importError') });
+    } finally {
+      event.target.value = '';
+    }
+  };
+
+  return (
+    <div className="space-y-3">
+      <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]/70 p-5">
+        <h3 className="font-display text-lg font-bold text-[var(--text-primary)]">
+          {t('library.scanner.title')}
+        </h3>
+        <p className="mt-1 max-w-3xl text-sm leading-relaxed text-[var(--text-secondary)]">
+          {t('library.scanner.desc')}
+        </p>
+        <div className="mt-4">
+          <button
+            type="button"
+            data-spatial="true"
+            onClick={runScan}
+            disabled={running}
+            className="flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-white transition-transform hover:scale-[1.03] disabled:cursor-wait disabled:opacity-60"
+            style={{ background: 'linear-gradient(135deg, var(--accent), var(--accent-2))' }}
+          >
+            <RefreshCw size={16} className={running ? 'animate-spin' : ''} />
+            <span>{running ? t('library.scanner.running') : t('library.scanner.run')}</span>
+          </button>
+        </div>
+        {summary && (
+          <div className="mt-3 text-sm">
+            {summary.ok ? (
+              <p className="text-[var(--accent)]">
+                {t('library.scanner.result')
+                  .replace('{total}', String(summary.total))
+                  .replace('{added}', String(summary.added))
+                  .replace('{updated}', String(summary.updated))}
+              </p>
+            ) : (
+              summary.messageKey && (
+                <p className="text-red-400">{t(summary.messageKey)}</p>
+              )
+            )}
+            {summary.errors.length > 0 && (
+              <div className="mt-2 text-xs text-[var(--text-secondary)]">
+                <p>{t('library.scanner.errors')}</p>
+                <ul className="mt-1 list-disc pl-5">
+                  {summary.errors.map((error) => (
+                    <li key={error}>{error}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]/70 p-5">
+        <h3 className="font-display text-lg font-bold text-[var(--text-primary)]">
+          {t('library.scanner.importTitle')}
+        </h3>
+        <p className="mt-1 max-w-3xl text-sm leading-relaxed text-[var(--text-secondary)]">
+          {t('library.scanner.importDesc')}
+        </p>
+        <div className="mt-4">
+          <button
+            type="button"
+            data-spatial="true"
+            onClick={() => fileInputRef.current?.click()}
+            className="flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-2.5 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--accent)]"
+          >
+            <Upload size={16} />
+            <span>{t('library.scanner.importButton')}</span>
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="application/json,.json"
+            onChange={onImportFile}
+            className="hidden"
+            aria-hidden="true"
+            tabIndex={-1}
+          />
+        </div>
+        {importMessage && (
+          <p
+            className={`mt-3 text-sm ${
+              importMessage.kind === 'error' ? 'text-red-400' : 'text-[var(--accent)]'
+            }`}
+          >
+            {importMessage.text}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function StoragePanel({ t }: { t: (key: string) => string }) {
   const [size, setSize] = useState(0);
 
   useEffect(() => {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY) ?? '';
-      setSize(new Blob([raw]).size);
+      const settingsRaw = localStorage.getItem(STORAGE_KEY) ?? '';
+      const libraryRaw = localStorage.getItem(LIBRARY_KEY) ?? '';
+      setSize(new Blob([settingsRaw, libraryRaw]).size);
     } catch {
       setSize(0);
     }
@@ -1133,8 +1404,9 @@ function StoragePanel({ t }: { t: (key: string) => string }) {
             <dt className="font-mono-tech text-[10px] uppercase tracking-wider text-[var(--text-secondary)]">
               {t('data.storage.key')}
             </dt>
-            <dd className="font-mono-tech mt-1 truncate text-xs text-[var(--text-primary)]">
-              {STORAGE_KEY}
+            <dd className="font-mono-tech mt-1 space-y-0.5 text-xs text-[var(--text-primary)]">
+              <div className="truncate">{STORAGE_KEY}</div>
+              <div className="truncate">{LIBRARY_KEY}</div>
             </dd>
           </div>
           <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-deep)]/50 p-3">

@@ -49,6 +49,17 @@ export interface ThemeConfig {
   isLight?: boolean;
 }
 
+export type GameSourceId = 'steam' | 'heroic' | 'lutris' | 'emulator' | 'manual';
+
+export type CoverSource = 'generated' | 'steam' | 'steamgriddb' | 'libretro' | 'manual';
+
+/** Origem de um jogo. Um jogo pode ter várias origens (histórico de plataformas). */
+export interface GameSource {
+  type: GameSourceId;
+  id: string;
+  label: string;
+}
+
 export interface Game {
   id: string;
   title: string;
@@ -59,9 +70,78 @@ export interface Game {
   favorite: boolean;
   hoursPlayed: number;
   lastPlayed?: string;
+  playCount: number;
+  addedAt: string;
   accent: string;
   accent2: string;
   description: string;
+  /** Origem principal. */
+  source: GameSourceId;
+  /** Histórico de origens do mesmo jogo, sem duplicar a entrada. */
+  sources: GameSource[];
+  /** Linha de comando ou executável. */
+  command: string;
+  args: string[];
+  workingDir?: string;
+  /** URL de protocolo (steam://, heroic://, lutris:) usada como alternativa. */
+  launchUrl?: string;
+  coverUrl?: string;
+  coverSource?: CoverSource;
+  steamAppId?: number;
+  consoleSystem?: string;
+  installPath?: string;
+  /** Jogo de demonstração da biblioteca inicial. */
+  sample?: boolean;
+}
+
+/** Jogo vindo do scanner do Electron, antes de virar uma entrada completa. */
+export type ScannedGame = Omit<
+  Game,
+  'favorite' | 'hoursPlayed' | 'playCount' | 'addedAt' | 'accent' | 'accent2' | 'description' | 'genre' | 'releaseYear'
+> &
+  Partial<Pick<Game, 'genre' | 'releaseYear' | 'description' | 'accent' | 'accent2'>>;
+
+export interface ScanResult {
+  games: ScannedGame[];
+  errors: string[];
+}
+
+export interface CoverResult {
+  url: string;
+  thumb: string;
+  source: 'steamgriddb' | 'libretro' | 'steam';
+  width?: number;
+  height?: number;
+}
+
+export interface CoverSearchResponse {
+  results: CoverResult[];
+  missingKey: boolean;
+  errors: string[];
+}
+
+export interface LaunchSpec {
+  gameId: string;
+  title: string;
+  command: string;
+  args?: string[];
+  workingDir?: string;
+  launchUrl?: string;
+  source?: GameSourceId;
+}
+
+export interface LaunchResult {
+  ok: boolean;
+  tracked?: boolean;
+  error?: string;
+}
+
+export interface GameExitEvent {
+  gameId: string;
+  tracked: boolean;
+  durationSeconds: number;
+  code: number | null;
+  title?: string;
 }
 
 export interface AppSettings {

@@ -3,15 +3,29 @@ import type {
   ControllerButtonMap,
   ControllerLayout,
   CoverSize,
+  CoverSource,
+  Game,
+  GameSource,
+  GameSourceId,
   Language,
   LauncherMode,
+  Platform,
   StartRoute,
   UiDensity,
 } from '@/core/models';
+import { SAMPLE_GAMES } from '@/core/sampleGames';
+import { accentsForTitle, makeId } from '@/core/library';
 import { DEFAULT_THEME_ID, isThemeId } from '@/core/themes';
 
 export const STORAGE_KEY = 'pad2ps.beta.state.v1';
+export const LIBRARY_KEY = 'pad2ps.beta.library.v1';
 const STATE_VERSION = 2;
+const LIBRARY_VERSION = 1;
+
+export interface LibraryState {
+  folders: string[];
+  games: Game[];
+}
 
 export const DEFAULT_BUTTON_MAP: ControllerButtonMap = {
   confirm: 0,
@@ -125,6 +139,200 @@ export function normalizeSettings(candidate: unknown): AppSettings {
   settings.buttonMap = normalizeButtonMap(raw.buttonMap);
 
   return settings;
+}
+
+const PLATFORMS: Platform[] = ['Steam', 'Epic', 'GOG', 'Lutris', 'Emulador', 'Outro'];
+const SOURCE_IDS: GameSourceId[] = ['steam', 'heroic', 'lutris', 'emulator', 'manual'];
+const COVER_SOURCES: CoverSource[] = ['generated', 'steam', 'steamgriddb', 'libretro', 'manual'];
+
+function isPlatform(value: unknown): value is Platform {
+  return typeof value === 'string' && (PLATFORMS as string[]).includes(value);
+}
+
+function isSourceId(value: unknown): value is GameSourceId {
+  return typeof value === 'string' && (SOURCE_IDS as string[]).includes(value);
+}
+
+function isCoverSource(value: unknown): value is CoverSource {
+  return typeof value === 'string' && (COVER_SOURCES as string[]).includes(value);
+}
+
+function normalizeSource(value: unknown): GameSource | null {
+  if (!value || typeof value !== 'object') return null;
+  const raw = value as Record<string, unknown>;
+  if (!isSourceId(raw.type) || typeof raw.id !== 'string' || !raw.id) return null;
+  return {
+    type: raw.type,
+    id: raw.id,
+    label: typeof raw.label === 'string' && raw.label ? raw.label : raw.type,
+  };
+}
+
+interface NormalizeOrigin {
+  type: GameSourceId;
+  id: string;
+  label: string;
+}
+
+/**
+ * Valida e completa um jogo vindo da biblioteca local, do scanner,
+ * de um jogo.json do Pad2PS 1.x ou de edição manual.
+ */
+export function normalizeGame(candidate: unknown, origin?: NormalizeOrigin): Game | null {
+  if (!candidate || typeof candidate !== 'object') return null;
+  const raw = candidate as Record<string, unknown>;
+  const title = typeof raw.title === 'string' ? raw.title.trim() : '';
+  if (!title) return null;
+
+  const id = typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim() : makeId('game');
+  const source: GameSourceId = origin?.type ?? (isSourceId(raw.source) ? raw.source : 'manual');
+  const platform: Platform = isPlatform(raw.platform)
+    ? raw.platform
+    : source === 'steam'
+      ? 'Steam'
+      : source === 'lutris'
+        ? 'Lutris'
+        : source === 'emulator'
+          ? 'Emulador'
+          : 'Outro';
+  const platformLabel =
+    typeof raw.platformLabel === 'string' && raw.platformLabel.trim()
+      ? raw.platformLabel.trim()
+      : platform;
+
+  const colors = accentsForTitle(title);
+  const hours =
+    typeof raw.hoursPlayed === 'number' && Number.isFinite(raw.hoursPlayed) && raw.hoursPlayed >= 0
+      ? raw.hoursPlayed
+      : 0;
+  const playCount =
+    typeof raw.playCount === 'number' && Number.isFinite(raw.playCount) && raw.playCount >= 0
+      ? Math.round(raw.playCount)
+      : 0;
+  const releaseYear =
+    typeof raw.releaseYear === 'number' && Number.isFinite(raw.releaseYear) && raw.releaseYear > 0
+      ? Math.round(raw.releaseYear)
+      : 0;
+
+  let command = typeof raw.command === 'string' ? raw.command.trim() : '';
+  let launchUrl = typeof raw.launchUrl === 'string' && raw.launchUrl ? raw.launchUrl : undefined;
+  let args: string[] = Array.isArray(raw.args)
+    ? raw.args.filter((item): item is string => typeof item === 'string')
+    : [];
+  let steamAppId = typeof raw.steamAppId === 'number' && raw.steamAppId > 0 ? raw.steamAppId : undefined;
+
+  // Compatibilidade com jogos do Pad2PS 1.x, que guardavam URLs de protocolo em `command`.
+  const commandUrl = /^[a-z][a-z0-9+.-]*:\/\//i.exec(command)?.[0];
+  if (commandUrl) {
+    launchUrl = launchUrl ?? command;
+    const steamMatch = /steam:\/\/rungameid\/(\d+)/i.exec(command);
+    if (steamMatch) {
+      steamAppId = steamAppId ?? Number(steamMatch[1]);
+      command = 'steam';
+      if (args.length === 0) args = ['-applaunch', steamMatch[1]];
+    } else {
+      command = '';
+    }
+  }
+
+  let coverUrl = typeof raw.coverUrl === 'string' && raw.coverUrl.trim() ? raw.coverUrl.trim() : undefined;
+  if (steamAppId && !coverUrl) {
+    coverUrl = `https://cdn.cloudflare.steamstatic.com/steam/apps/${steamAppId}/library_600x900.jpg`;
+  }
+  const coverSource: CoverSource | undefined = coverUrl
+    ? isCoverSource(raw.coverSource)
+      ? raw.coverSource
+      : /steamstatic\.com/i.test(coverUrl)
+        ? 'steam'
+        : 'manual'
+    : undefined;
+
+  const sources: GameSource[] = Array.isArray(raw.sources)
+    ? raw.sources.map(normalizeSource).filter((item): item is GameSource => item !== null)
+    : [];
+  const fallbackSource: GameSource = origin
+    ? { ...origin }
+    : { type: source, id: id, label: platformLabel };
+  if (!sources.some((item) => item.type === fallbackSource.type && item.id === fallbackSource.id)) {
+    sources.unshift(fallbackSource);
+  }
+
+  const lastPlayed =
+    typeof raw.lastPlayed === 'string' && raw.lastPlayed.trim() ? raw.lastPlayed.trim() : undefined;
+
+  return {
+    id,
+    title,
+    platform,
+    platformLabel,
+    genre: typeof raw.genre === 'string' ? raw.genre : '',
+    releaseYear,
+    favorite: Boolean(raw.favorite),
+    hoursPlayed: hours,
+    lastPlayed,
+    playCount,
+    addedAt:
+      typeof raw.addedAt === 'string' && raw.addedAt ? raw.addedAt : new Date().toISOString(),
+    accent: isHexColor(raw.accent) ? raw.accent : colors.accent,
+    accent2: isHexColor(raw.accent2) ? raw.accent2 : colors.accent2,
+    description: typeof raw.description === 'string' ? raw.description : '',
+    source,
+    sources,
+    command,
+    args,
+    workingDir:
+      typeof raw.workingDir === 'string' && raw.workingDir.trim() ? raw.workingDir.trim() : undefined,
+    launchUrl,
+    coverUrl,
+    coverSource,
+    steamAppId,
+    consoleSystem:
+      typeof raw.consoleSystem === 'string' && raw.consoleSystem.trim()
+        ? raw.consoleSystem.trim()
+        : undefined,
+    installPath:
+      typeof raw.installPath === 'string' && raw.installPath.trim()
+        ? raw.installPath.trim()
+        : undefined,
+    sample: Boolean(raw.sample),
+  };
+}
+
+export function seedLibrary(): LibraryState {
+  return {
+    folders: [],
+    games: SAMPLE_GAMES.map((game) => ({ ...game, sources: game.sources.map((source) => ({ ...source })) })),
+  };
+}
+
+export function loadLibrary(): LibraryState {
+  try {
+    const raw = localStorage.getItem(LIBRARY_KEY);
+    if (!raw) return seedLibrary();
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return seedLibrary();
+    const data = parsed as { folders?: unknown; games?: unknown };
+    const folders = Array.isArray(data.folders)
+      ? data.folders.filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+      : [];
+    const games = Array.isArray(data.games)
+      ? data.games.map((item) => normalizeGame(item)).filter((item): item is Game => item !== null)
+      : [];
+    return { folders, games };
+  } catch {
+    return seedLibrary();
+  }
+}
+
+export function saveLibrary(state: LibraryState): void {
+  try {
+    localStorage.setItem(
+      LIBRARY_KEY,
+      JSON.stringify({ version: LIBRARY_VERSION, folders: state.folders, games: state.games }),
+    );
+  } catch {
+    // Sem armazenamento disponível: ignora.
+  }
 }
 
 export function loadSettings(): AppSettings {

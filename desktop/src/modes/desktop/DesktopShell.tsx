@@ -1,34 +1,34 @@
-import { Heart, Languages, LayoutGrid, Play, Settings as SettingsIcon, Star } from 'lucide-react';
-import type { AppSettings, Game, RouteId } from '@/core/models';
-import type { MessageKey } from '@/app/i18n';
+import { Heart, Languages, LayoutGrid, Play, Plus, RefreshCw, Settings as SettingsIcon, Star } from 'lucide-react';
+import type { RouteId } from '@/core/models';
 import { Clock } from '@/ui/Clock';
 import { GameArt } from '@/ui/GameArt';
 import { Logo } from '@/ui/Logo';
 import { ModeToggle } from '@/ui/ModeToggle';
 import { SettingsScreen } from '@/features/settings/SettingsScreen';
+import { LibraryToolbar } from '@/features/library/LibraryToolbar';
+import type { ShellProps } from '@/modes/types';
 
-interface DesktopShellProps {
-  games: Game[];
-  selectedGame: Game;
-  route: RouteId;
-  settings: AppSettings;
-  t: (key: MessageKey) => string;
-  onRouteChange: (route: RouteId) => void;
-  onSelectGame: (id: string) => void;
-  onOpenGame: (game: Game) => void;
-  onToggleMode: () => void;
+interface DesktopShellProps extends ShellProps {
   onToggleLanguage: () => void;
-  onSettingsChange: (next: AppSettings) => void;
-  onResetSettings: () => void;
-  onImportSettings: (next: AppSettings) => void;
 }
 
 export function DesktopShell({
   games,
+  libraryCount,
   selectedGame,
   route,
   settings,
   t,
+  query,
+  onQueryChange,
+  sourceFilter,
+  onSourceFilterChange,
+  sort,
+  onSortChange,
+  scanning,
+  onScan,
+  onScanAsync,
+  onAddGame,
   onRouteChange,
   onSelectGame,
   onOpenGame,
@@ -37,16 +37,27 @@ export function DesktopShell({
   onSettingsChange,
   onResetSettings,
   onImportSettings,
+  folders,
+  onFoldersChange,
+  onImportPad2ps,
 }: DesktopShellProps) {
-  const heroGame = games.some((game) => game.id === selectedGame.id)
-    ? selectedGame
-    : (games[0] ?? selectedGame);
+  const heroGame = selectedGame;
+  const hasFilters = query.trim().length > 0 || sourceFilter !== 'all';
 
   const navItems: Array<{ id: RouteId; label: string; icon: typeof LayoutGrid }> = [
     { id: 'library', label: t('library'), icon: LayoutGrid },
     { id: 'favorites', label: t('favorites'), icon: Heart },
     { id: 'settings', label: t('settings'), icon: SettingsIcon },
   ];
+
+  const emptyGridText =
+    route === 'favorites'
+      ? hasFilters
+        ? t('library.noFavoritesFiltered')
+        : t('noFavorites')
+      : hasFilters
+        ? t('library.noResults')
+        : t('library.emptyDesc');
 
   return (
     <div className="app-bg relative flex h-screen flex-col overflow-hidden">
@@ -89,7 +100,7 @@ export function DesktopShell({
         </nav>
 
         <span className="font-mono-tech hidden rounded-full border border-[var(--border-subtle)] px-3 py-1 text-[10px] uppercase tracking-wider text-[var(--text-secondary)] 2xl:inline">
-          {t('sampleData')}
+          {libraryCount} {t('gamesCount')}
         </span>
 
         <div className="ml-auto flex items-center gap-4">
@@ -123,6 +134,10 @@ export function DesktopShell({
             onChange={onSettingsChange}
             onResetAll={onResetSettings}
             onImport={onImportSettings}
+            folders={folders}
+            onFoldersChange={onFoldersChange}
+            onScan={onScanAsync}
+            onImportPad2ps={onImportPad2ps}
           />
         </div>
       ) : (
@@ -130,73 +145,128 @@ export function DesktopShell({
           <main className="thin-scrollbar relative z-10 flex-1 overflow-y-auto">
             <section
               className="hero-bg relative border-b border-[var(--border-subtle)]"
-              style={{
-                background: `radial-gradient(900px 420px at 12% 0%, ${heroGame.accent}30, transparent 68%), radial-gradient(700px 380px at 88% 25%, ${heroGame.accent2}22, transparent 70%)`,
-              }}
+              style={
+                heroGame
+                  ? {
+                      background: `radial-gradient(900px 420px at 12% 0%, ${heroGame.accent}30, transparent 68%), radial-gradient(700px 380px at 88% 25%, ${heroGame.accent2}22, transparent 70%)`,
+                    }
+                  : undefined
+              }
             >
-              <div className="mx-auto grid max-w-7xl items-center gap-8 px-6 py-10 lg:grid-cols-[1.25fr_0.75fr] lg:px-10 lg:py-14">
-                <div className="min-w-0">
-                  <p className="font-mono-tech text-[11px] font-semibold uppercase tracking-[0.24em] text-[var(--accent)]">
-                    {t('featured')} · {heroGame.platformLabel}
-                  </p>
-                  <h1 className="font-display mt-3 text-5xl font-black leading-[0.95] tracking-tight text-[var(--text-primary)] sm:text-6xl lg:text-7xl">
-                    {heroGame.title}
-                  </h1>
-                  <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-[var(--text-secondary)]">
-                    <span>{heroGame.genre}</span>
-                    <span className="h-1 w-1 rounded-full bg-[var(--text-secondary)]/60" />
-                    <span>{heroGame.releaseYear}</span>
-                    {settings.showHours && (
-                      <>
+              {heroGame ? (
+                <div className="mx-auto grid max-w-7xl items-center gap-8 px-6 py-10 lg:grid-cols-[1.25fr_0.75fr] lg:px-10 lg:py-14">
+                  <div className="min-w-0">
+                    <p className="font-mono-tech text-[11px] font-semibold uppercase tracking-[0.24em] text-[var(--accent)]">
+                      {t('featured')} · {heroGame.platformLabel}
+                    </p>
+                    <h1 className="font-display mt-3 text-5xl font-black leading-[0.95] tracking-tight text-[var(--text-primary)] sm:text-6xl lg:text-7xl">
+                      {heroGame.title}
+                    </h1>
+                    <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-[var(--text-secondary)]">
+                      {heroGame.genre && <span>{heroGame.genre}</span>}
+                      {heroGame.genre && heroGame.releaseYear > 0 && (
                         <span className="h-1 w-1 rounded-full bg-[var(--text-secondary)]/60" />
-                        <span>
-                          {heroGame.hoursPlayed.toLocaleString(settings.language, {
-                            maximumFractionDigits: 1,
-                          })}{' '}
-                          {t('hoursPlayed')}
+                      )}
+                      {heroGame.releaseYear > 0 && <span>{heroGame.releaseYear}</span>}
+                      {settings.showHours && (
+                        <>
+                          <span className="h-1 w-1 rounded-full bg-[var(--text-secondary)]/60" />
+                          <span>
+                            {heroGame.hoursPlayed.toLocaleString(settings.language, {
+                              maximumFractionDigits: 1,
+                            })}{' '}
+                            {t('hoursPlayed')}
+                          </span>
+                        </>
+                      )}
+                      {heroGame.favorite && (
+                        <span className="flex items-center gap-1 text-[var(--accent)]">
+                          <Star size={14} fill="currentColor" /> {t('favorites')}
                         </span>
-                      </>
-                    )}
-                    {heroGame.favorite && (
-                      <span className="flex items-center gap-1 text-[var(--accent)]">
-                        <Star size={14} fill="currentColor" /> {t('favorites')}
-                      </span>
-                    )}
+                      )}
+                    </div>
+                    <p className="mt-5 max-w-2xl text-base leading-relaxed text-[var(--text-primary)]/85">
+                      {heroGame.description ||
+                        (heroGame.sample
+                          ? t('game.sampleHint')
+                          : t('game.noLaunch'))}
+                    </p>
+
+                    <div className="mt-7 flex flex-wrap items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() => onOpenGame(heroGame)}
+                        data-spatial="true"
+                        data-spatial-default="true"
+                        className="flex items-center gap-2 rounded-full px-6 py-3 text-sm font-bold text-white transition-transform hover:scale-[1.03] active:scale-[0.98]"
+                        style={{
+                          background: 'linear-gradient(135deg, var(--accent), var(--accent-2))',
+                          boxShadow: '0 12px 30px rgba(var(--accent-rgb), 0.35)',
+                        }}
+                      >
+                        <Play size={16} fill="currentColor" />
+                        <span>{t('play')}</span>
+                      </button>
+                      <span className="text-xs text-[var(--text-secondary)]">{t('selectGameHint')}</span>
+                    </div>
                   </div>
-                  <p className="mt-5 max-w-2xl text-base leading-relaxed text-[var(--text-primary)]/85">
-                    {heroGame.description}
+
+                  <div className="hidden justify-center lg:flex">
+                    <GameArt
+                      game={heroGame}
+                      className="w-48 rotate-2 transition-transform duration-500 hover:rotate-0 xl:w-56"
+                    />
+                  </div>
+                </div>
+              ) : (
+                <div className="mx-auto flex max-w-7xl flex-col items-start gap-4 px-6 py-12 lg:px-10 lg:py-16">
+                  <p className="font-mono-tech text-[11px] font-semibold uppercase tracking-[0.24em] text-[var(--accent)]">
+                    {t('yourLibrary')}
                   </p>
-
-                  <div className="mt-7 flex flex-wrap items-center gap-3">
-                    <button
-                      type="button"
-                      onClick={() => onOpenGame(heroGame)}
-                      data-spatial="true"
-                      data-spatial-default="true"
-                      className="flex items-center gap-2 rounded-full px-6 py-3 text-sm font-bold text-white transition-transform hover:scale-[1.03] active:scale-[0.98]"
-                      style={{
-                        background: 'linear-gradient(135deg, var(--accent), var(--accent-2))',
-                        boxShadow: '0 12px 30px rgba(var(--accent-rgb), 0.35)',
-                      }}
-                    >
-                      <Play size={16} fill="currentColor" />
-                      <span>{t('play')}</span>
-                    </button>
-                    <span className="text-xs text-[var(--text-secondary)]">{t('selectGameHint')}</span>
-                  </div>
+                  <h1 className="font-display max-w-2xl text-4xl font-black leading-tight tracking-tight text-[var(--text-primary)] sm:text-5xl">
+                    {route === 'favorites' && games.length === 0 && libraryCount > 0
+                      ? t('noFavorites')
+                      : libraryCount > 0 && hasFilters
+                        ? t('library.noResults')
+                        : t('library.emptyTitle')}
+                  </h1>
+                  <p className="max-w-xl text-base leading-relaxed text-[var(--text-secondary)]">
+                    {t('library.emptyDesc')}
+                  </p>
+                  {libraryCount === 0 && (
+                    <div className="mt-2 flex flex-wrap items-center gap-3">
+                      <button
+                        type="button"
+                        data-spatial="true"
+                        data-spatial-default="true"
+                        onClick={onAddGame}
+                        className="flex items-center gap-2 rounded-full px-6 py-3 text-sm font-bold text-white transition-transform hover:scale-[1.03]"
+                        style={{
+                          background: 'linear-gradient(135deg, var(--accent), var(--accent-2))',
+                          boxShadow: '0 12px 30px rgba(var(--accent-rgb), 0.35)',
+                        }}
+                      >
+                        <Plus size={16} />
+                        <span>{t('library.add')}</span>
+                      </button>
+                      <button
+                        type="button"
+                        data-spatial="true"
+                        onClick={onScan}
+                        disabled={scanning}
+                        className="flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 py-3 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--accent)] disabled:opacity-60"
+                      >
+                        <RefreshCw size={15} className={scanning ? 'animate-spin' : ''} />
+                        <span>{scanning ? t('library.scanning') : t('library.scan')}</span>
+                      </button>
+                    </div>
+                  )}
                 </div>
-
-                <div className="hidden justify-center lg:flex">
-                  <GameArt
-                    game={heroGame}
-                    className="w-48 rotate-2 transition-transform duration-500 hover:rotate-0 xl:w-56"
-                  />
-                </div>
-              </div>
+              )}
             </section>
 
             <section className="mx-auto max-w-7xl px-6 py-8 lg:px-10 lg:py-10">
-              <div className="mb-5 flex items-end justify-between gap-4">
+              <div className="mb-4 flex flex-wrap items-end justify-between gap-4">
                 <div>
                   <h2 className="font-display text-2xl font-extrabold tracking-tight text-[var(--text-primary)]">
                     {route === 'favorites' ? t('yourFavorites') : t('yourLibrary')}
@@ -207,14 +277,30 @@ export function DesktopShell({
                 </div>
               </div>
 
+              <div className="mb-6">
+                <LibraryToolbar
+                  variant="desktop"
+                  query={query}
+                  onQueryChange={onQueryChange}
+                  sourceFilter={sourceFilter}
+                  onSourceFilterChange={onSourceFilterChange}
+                  sort={sort}
+                  onSortChange={onSortChange}
+                  scanning={scanning}
+                  onAddGame={onAddGame}
+                  onScan={onScan}
+                  t={t}
+                />
+              </div>
+
               {games.length === 0 ? (
                 <div className="glass-panel rounded-3xl p-10 text-center text-sm text-[var(--text-secondary)]">
-                  {t('noFavorites')}
+                  {emptyGridText}
                 </div>
               ) : (
                 <div className="library-grid">
                   {games.map((game) => {
-                    const selected = game.id === heroGame.id;
+                    const selected = game.id === heroGame?.id;
                     return (
                       <button
                         key={game.id}
@@ -260,7 +346,8 @@ export function DesktopShell({
                           )}
                         </div>
                         <p className="mt-0.5 truncate px-0.5 text-[11px] text-[var(--text-secondary)]">
-                          {game.platformLabel} · {game.releaseYear}
+                          {game.platformLabel}
+                          {game.releaseYear > 0 ? ` · ${game.releaseYear}` : ''}
                           {settings.showHours
                             ? ` · ${game.hoursPlayed.toLocaleString(settings.language, {
                                 maximumFractionDigits: 1,

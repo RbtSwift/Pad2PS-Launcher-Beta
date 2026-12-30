@@ -1,10 +1,21 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AppSettings, Game, RouteId } from '@/core/models';
-import { SAMPLE_GAMES } from '@/core/sampleGames';
+import {
+  applySession,
+  filterAndSortGames,
+  formatDuration,
+  mergeImportedGames,
+  mergeScannedGames,
+  type LibrarySort,
+  type SourceFilter,
+} from '@/core/library';
 import {
   DEFAULT_SETTINGS,
   isHexColor,
+  loadLibrary,
   loadSettings,
+  normalizeGame,
+  saveLibrary,
   saveSettings,
 } from '@/core/storage';
 import { translate, type MessageKey } from '@/app/i18n';
@@ -12,7 +23,11 @@ import { useSpatialNavigation } from '@/app/useSpatialNavigation';
 import { soundEngine } from '@/services/sound';
 import { DesktopShell } from '@/modes/desktop/DesktopShell';
 import { BigPictureShell } from '@/modes/bigpicture/BigPictureShell';
-import { GamePreviewModal } from '@/ui/GamePreviewModal';
+import type { ImportSummary, ScanSummary } from '@/modes/types';
+import { GamePage } from '@/features/library/GamePage';
+import { GameFormModal } from '@/features/library/GameFormModal';
+import { LaunchOverlay, type LaunchState } from '@/features/library/LaunchOverlay';
+import { ToastStack } from '@/ui/ToastStack';
 
 function hexToRgbString(hex: string): string {
   const value = hex.replace('#', '');
@@ -22,29 +37,79 @@ function hexToRgbString(hex: string): string {
   return `${r}, ${g}, ${b}`;
 }
 
+interface Toast {
+  id: number;
+  text: string;
+  kind: 'info' | 'success' | 'error';
+}
+
 export default function App() {
   const [initialSettings] = useState<AppSettings>(() => loadSettings());
+  const [initialLibrary] = useState(() => loadLibrary());
   const [settings, setSettings] = useState<AppSettings>(initialSettings);
   const [route, setRoute] = useState<RouteId>(() => initialSettings.startRoute);
-  const [selectedGameId, setSelectedGameId] = useState(SAMPLE_GAMES[0].id);
-  const [previewGame, setPreviewGame] = useState<Game | null>(null);
+  const [games, setGames] = useState<Game[]>(initialLibrary.games);
+  const [folders, setFolders] = useState<string[]>(initialLibrary.folders);
+  const [selectedGameId, setSelectedGameId] = useState<string>(
+    () =>
+      initialLibrary.games.find((game) => game.favorite)?.id ??
+      initialLibrary.games[0]?.id ??
+      '',
+  );
+  const [previewGameId, setPreviewGameId] = useState<string | null>(null);
+  const [formState, setFormState] = useState<{ game: Game | null } | null>(null);
+  const [query, setQuery] = useState('');
+  const [sourceFilter, setSourceFilter] = useState<SourceFilter>('all');
+  const [sort, setSort] = useState<LibrarySort>('title');
+  const [scanning, setScanning] = useState(false);
+  const [toasts, setToasts] = useState<Toast[]>([]);
+  const [launch, setLaunch] = useState<LaunchState | null>(null);
+  const [stopping, setStopping] = useState(false);
+
+  const gamesRef = useRef(games);
+  gamesRef.current = games;
+  const toastCounter = useRef(0);
 
   const t = useCallback(
     (key: MessageKey) => translate(settings.language, key),
     [settings.language],
   );
+  const tRef = useRef(t);
+  tRef.current = t;
 
-  const visibleGames = useMemo(
-    () => (route === 'favorites' ? SAMPLE_GAMES.filter((game) => game.favorite) : SAMPLE_GAMES),
-    [route],
+  const pushToast = useCallback((text: string, kind: Toast['kind'] = 'info') => {
+    toastCounter.current += 1;
+    const id = toastCounter.current;
+    setToasts((previous) => [...previous.slice(-2), { id, text, kind }]);
+    window.setTimeout(() => {
+      setToasts((previous) => previous.filter((item) => item.id !== id));
+    }, 5200);
+  }, []);
+
+  const filteredGames = useMemo(
+    () =>
+      filterAndSortGames(games, {
+        search: query,
+        source: sourceFilter,
+        favoritesOnly: route === 'favorites',
+        sort,
+        language: settings.language,
+      }),
+    [games, query, sourceFilter, route, sort, settings.language],
   );
 
   const selectedGame = useMemo(
-    () => SAMPLE_GAMES.find((game) => game.id === selectedGameId) ?? SAMPLE_GAMES[0],
-    [selectedGameId],
+    () =>
+      filteredGames.find((game) => game.id === selectedGameId) ?? filteredGames[0] ?? null,
+    [filteredGames, selectedGameId],
   );
 
-  // Persistência, tema, preferências visuais e sons.
+  const previewGame = useMemo(
+    () => (previewGameId ? games.find((game) => game.id === previewGameId) ?? null : null),
+    [games, previewGameId],
+  );
+
+  // Persistência das configurações, tema, preferências visuais e sons.
   useEffect(() => {
     saveSettings(settings);
 
@@ -67,6 +132,11 @@ export default function App() {
     soundEngine.setEnabled(settings.soundEnabled);
     soundEngine.setVolume(settings.soundVolume);
   }, [settings]);
+
+  // Persistência da biblioteca.
+  useEffect(() => {
+    saveLibrary({ folders, games });
+  }, [folders, games]);
 
   const toggleMode = useCallback(() => {
     soundEngine.play('toggle');
@@ -107,8 +177,9 @@ export default function App() {
     (nextRoute: RouteId) => {
       setRoute(nextRoute);
       if (nextRoute === 'favorites') {
-        const favorites = SAMPLE_GAMES.filter((game) => game.favorite);
-        if (favorites.length > 0 && !favorites.some((game) => game.id === selectedGameId)) {
+        const favorites = gamesRef.current.filter((game) => game.favorite);
+        const current = gamesRef.current.find((game) => game.id === selectedGameId);
+        if (favorites.length > 0 && (!current || !current.favorite)) {
           setSelectedGameId(favorites[0].id);
         }
       }
@@ -122,10 +193,248 @@ export default function App() {
 
   const handleOpenGame = useCallback((game: Game) => {
     setSelectedGameId(game.id);
-    setPreviewGame(game);
+    setPreviewGameId(game.id);
   }, []);
 
-  const closePreview = useCallback(() => setPreviewGame(null), []);
+  const closePreview = useCallback(() => setPreviewGameId(null), []);
+
+  const updateGame = useCallback((next: Game) => {
+    setGames((previous) => previous.map((game) => (game.id === next.id ? next : game)));
+  }, []);
+
+  const handleToggleFavorite = useCallback((id: string) => {
+    setGames((previous) =>
+      previous.map((game) =>
+        game.id === id ? { ...game, favorite: !game.favorite } : game,
+      ),
+    );
+  }, []);
+
+  const handleSaveGame = useCallback(
+    (next: Game, isNew: boolean) => {
+      if (isNew) {
+        setGames((previous) => [next, ...previous]);
+      } else {
+        updateGame(next);
+      }
+      setSelectedGameId(next.id);
+      setFormState(null);
+      pushToast(tRef.current(isNew ? 'game.added' : 'game.saved'), 'success');
+    },
+    [pushToast, updateGame],
+  );
+
+  const handleRemoveGame = useCallback(
+    (id: string) => {
+      const remaining = gamesRef.current.filter((game) => game.id !== id);
+      setGames(remaining);
+      if (selectedGameId === id) {
+        setSelectedGameId(remaining[0]?.id ?? '');
+      }
+      if (previewGameId === id) setPreviewGameId(null);
+      pushToast(tRef.current('game.removed'), 'info');
+    },
+    [previewGameId, pushToast, selectedGameId],
+  );
+
+  const handleFoldersChange = useCallback((next: string[]) => {
+    setFolders(Array.from(new Set(next.map((item) => item.trim()).filter(Boolean))));
+  }, []);
+
+  const runScan = useCallback(async (): Promise<ScanSummary> => {
+    const empty: ScanSummary = { ok: false, total: 0, added: 0, updated: 0, errors: [] };
+    if (!window.pad2ps?.scanLibrary) {
+      const text = tRef.current('library.scanner.desktopOnly');
+      pushToast(text, 'error');
+      return { ...empty, messageKey: 'library.scanner.desktopOnly' };
+    }
+    if (scanning) return empty;
+    setScanning(true);
+    try {
+      const result = await window.pad2ps.scanLibrary(folders);
+      const incoming = Array.isArray(result?.games) ? result.games : [];
+      const merged = mergeScannedGames(gamesRef.current, incoming);
+      setGames(merged.games);
+      const summary: ScanSummary = {
+        ok: true,
+        total: incoming.length,
+        added: merged.added,
+        updated: merged.updated,
+        errors: Array.isArray(result?.errors) ? result.errors : [],
+      };
+      pushToast(
+        tRef
+          .current('library.scanner.result')
+          .replace('{total}', String(summary.total))
+          .replace('{added}', String(summary.added))
+          .replace('{updated}', String(summary.updated)),
+        'success',
+      );
+      return summary;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      pushToast(message || tRef.current('game.launchError'), 'error');
+      return { ...empty, errors: [message] };
+    } finally {
+      setScanning(false);
+    }
+  }, [folders, pushToast, scanning]);
+
+  const handleScanClick = useCallback(() => {
+    void runScan();
+  }, [runScan]);
+
+  const importPad2ps = useCallback((raw: unknown): ImportSummary => {
+    const list = Array.isArray(raw)
+      ? raw
+      : raw && typeof raw === 'object' && Array.isArray((raw as { games?: unknown }).games)
+        ? ((raw as { games: unknown[] }).games)
+        : null;
+    if (!list) {
+      return { ok: false, total: 0, added: 0, updated: 0, messageKey: 'library.scanner.importError' };
+    }
+    const imported: Game[] = [];
+    list.forEach((item, index) => {
+      if (!item || typeof item !== 'object') return;
+      const record = item as Record<string, unknown>;
+      const baseId = typeof record.id === 'string' && record.id ? record.id : record.title;
+      const normalized = normalizeGame(item, {
+        type: 'manual',
+        id: `pad2ps1:${String(baseId ?? index)}:${index}`,
+        label: 'Pad2PS 1.x',
+      });
+      if (normalized) imported.push(normalized);
+    });
+    if (imported.length === 0) {
+      return { ok: false, total: 0, added: 0, updated: 0, messageKey: 'library.scanner.importEmpty' };
+    }
+    const merged = mergeImportedGames(gamesRef.current, imported);
+    setGames(merged.games);
+    return {
+      ok: true,
+      total: imported.length,
+      added: merged.added,
+      updated: merged.updated,
+    };
+  }, []);
+
+  // Sessões de jogo: o processo principal avisa quando o jogo fecha.
+  useEffect(() => {
+    if (!window.pad2ps?.onGameExit) return;
+    const unsubscribe = window.pad2ps.onGameExit((payload) => {
+      const now = new Date().toISOString();
+      setGames((previous) =>
+        previous.map((game) =>
+          game.id === payload.gameId
+            ? applySession(game, payload.tracked ? payload.durationSeconds : 0, now)
+            : game,
+        ),
+      );
+      setLaunch((previous) =>
+        previous && previous.gameId === payload.gameId ? null : previous,
+      );
+      setStopping(false);
+      if (payload.tracked) {
+        pushToast(
+          tRef
+            .current('session.saved')
+            .replace('{time}', formatDuration(payload.durationSeconds)),
+          'success',
+        );
+      } else {
+        pushToast(tRef.current('session.handoff'), 'info');
+      }
+    });
+    return unsubscribe;
+  }, [pushToast]);
+
+  const handleLaunch = useCallback(
+    async (game: Game) => {
+      if (launch) {
+        pushToast(tRef.current('game.alreadyRunning'), 'error');
+        return;
+      }
+      const hasLaunch = Boolean(game.command.trim() || game.launchUrl);
+      if (!hasLaunch) {
+        pushToast(tRef.current('game.noCommand'), 'error');
+        return;
+      }
+      if (!window.pad2ps?.launchGame) {
+        pushToast(tRef.current('game.desktopOnly'), 'error');
+        return;
+      }
+      const startedAt = Date.now();
+      setStopping(false);
+      setLaunch({
+        gameId: game.id,
+        title: game.title,
+        startedAt,
+        tracked: false,
+        visible: true,
+        status: 'starting',
+      });
+      try {
+        const result = await window.pad2ps.launchGame({
+          gameId: game.id,
+          title: game.title,
+          command: game.command,
+          args: game.args,
+          workingDir: game.workingDir,
+          launchUrl: game.launchUrl,
+          source: game.source,
+        });
+        if (!result.ok) {
+          setLaunch(null);
+          pushToast(result.error || tRef.current('game.launchError'), 'error');
+          soundEngine.play('back');
+          return;
+        }
+        if (result.tracked) {
+          setLaunch((previous) =>
+            previous && previous.gameId === game.id
+              ? { ...previous, tracked: true, status: 'running', startedAt: Date.now() }
+              : previous,
+          );
+          return;
+        }
+        const now = new Date().toISOString();
+        setGames((previous) =>
+          previous.map((item) =>
+            item.id === game.id ? applySession(item, 0, now) : item,
+          ),
+        );
+        setLaunch((previous) =>
+          previous && previous.gameId === game.id
+            ? { ...previous, tracked: false, status: 'handoff' }
+            : previous,
+        );
+        pushToast(tRef.current('session.handoff'), 'info');
+      } catch {
+        setLaunch(null);
+        pushToast(tRef.current('game.launchError'), 'error');
+      }
+    },
+    [launch, pushToast],
+  );
+
+  const handleHideLaunch = useCallback(() => {
+    setLaunch((previous) => {
+      if (!previous) return previous;
+      // Handoff não tem processo rastreado: ao fechar o aviso, libera novos lançamentos.
+      if (previous.status === 'handoff') return null;
+      return { ...previous, visible: false };
+    });
+  }, []);
+
+  const handleStopLaunch = useCallback(async () => {
+    if (!launch || !window.pad2ps?.stopGame) return;
+    setStopping(true);
+    const result = await window.pad2ps.stopGame(launch.gameId);
+    if (!result.ok) {
+      setStopping(false);
+      pushToast(result.error || tRef.current('game.launchError'), 'error');
+    }
+  }, [launch, pushToast]);
 
   // Atalho Ctrl+Shift+B alterna entre Desktop e Big Picture.
   useEffect(() => {
@@ -158,23 +467,53 @@ export default function App() {
     }
   }, [settings.mode, settings.autoFullscreen]);
 
+  const scopeSelector = formState
+    ? '[data-spatial-form]'
+    : launch?.visible
+      ? '[data-spatial-launch]'
+      : previewGame
+        ? '[data-spatial-modal]'
+        : '[data-spatial]';
+
+  const handleBack = useCallback(() => {
+    if (formState) {
+      setFormState(null);
+      return;
+    }
+    if (launch?.visible) {
+      handleHideLaunch();
+      return;
+    }
+    if (previewGameId) closePreview();
+  }, [closePreview, formState, handleHideLaunch, launch, previewGameId]);
+
   // Navegação por controle (sempre) e teclado/setas (Big Picture).
   useSpatialNavigation({
     keyboard: settings.mode === 'bigpicture',
-    scopeSelector: previewGame ? '[data-spatial-modal]' : '[data-spatial]',
+    scopeSelector,
     buttonMap: settings.buttonMap,
-    onBack: closePreview,
+    onBack: handleBack,
     onGuide: toggleMode,
   });
 
   const isBigPicture = settings.mode === 'bigpicture';
 
   const sharedProps = {
-    games: visibleGames,
+    games: filteredGames,
+    libraryCount: games.length,
     selectedGame,
     route,
     settings,
     t,
+    query,
+    onQueryChange: setQuery,
+    sourceFilter,
+    onSourceFilterChange: setSourceFilter,
+    sort,
+    onSortChange: setSort,
+    scanning,
+    onScan: handleScanClick,
+    onAddGame: () => setFormState({ game: null }),
     onRouteChange: handleRouteChange,
     onSelectGame: handleSelectGame,
     onOpenGame: handleOpenGame,
@@ -182,6 +521,10 @@ export default function App() {
     onSettingsChange: handleSettingsChange,
     onResetSettings: handleResetSettings,
     onImportSettings: handleImportSettings,
+    folders,
+    onFoldersChange: handleFoldersChange,
+    onImportPad2ps: importPad2ps,
+    onScanAsync: runScan,
   };
 
   return (
@@ -193,13 +536,39 @@ export default function App() {
       )}
 
       {previewGame && (
-        <GamePreviewModal
+        <GamePage
           game={previewGame}
           t={t}
           language={settings.language}
           onClose={closePreview}
+          onEdit={(game) => setFormState({ game })}
+          onUpdate={updateGame}
+          onRemove={handleRemoveGame}
+          onPlay={handleLaunch}
+          onToggleFavorite={handleToggleFavorite}
         />
       )}
+
+      {formState && (
+        <GameFormModal
+          initial={formState.game}
+          t={t}
+          onSave={handleSaveGame}
+          onCancel={() => setFormState(null)}
+        />
+      )}
+
+      {launch?.visible && (
+        <LaunchOverlay
+          launch={launch}
+          t={t}
+          stopping={stopping}
+          onHide={handleHideLaunch}
+          onStop={handleStopLaunch}
+        />
+      )}
+
+      <ToastStack toasts={toasts} />
     </div>
   );
 }
