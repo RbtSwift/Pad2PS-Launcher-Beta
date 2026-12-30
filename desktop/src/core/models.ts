@@ -1,6 +1,8 @@
 export type LauncherMode = 'desktop' | 'bigpicture';
 
-export type RouteId = 'library' | 'favorites';
+export type StartRoute = 'library' | 'favorites';
+
+export type RouteId = StartRoute | 'settings';
 
 export type Language = 'pt-BR' | 'en-US';
 
@@ -22,6 +24,18 @@ export type ThemeId =
   | 'synthwave'
   | 'clean-light'
   | 'emerald-matrix';
+
+export type CoverSize = 'small' | 'medium' | 'large';
+
+export type UiDensity = 'comfortable' | 'compact';
+
+export type ControllerLayout = 'auto' | 'playstation' | 'xbox' | 'nintendo';
+
+export interface ControllerButtonMap {
+  confirm: number;
+  back: number;
+  guide: number;
+}
 
 export interface ThemeConfig {
   id: ThemeId;
@@ -52,6 +66,20 @@ export interface Game {
 
 export interface AppSettings {
   theme: ThemeId;
+  accent: string;
   language: Language;
   mode: LauncherMode;
+  startRoute: StartRoute;
+  coverSize: CoverSize;
+  density: UiDensity;
+  reduceMotion: boolean;
+  ambientEffects: boolean;
+  soundEnabled: boolean;
+  soundVolume: number;
+  showHours: boolean;
+  showClock: boolean;
+  showBpHints: boolean;
+  autoFullscreen: boolean;
+  controllerLayout: ControllerLayout;
+  buttonMap: ControllerButtonMap;
 }

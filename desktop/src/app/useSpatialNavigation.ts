@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
+import type { ControllerButtonMap } from '@/core/models';
+import { soundEngine } from '@/services/sound';
 
 type Direction = 'up' | 'down' | 'left' | 'right';
 
@@ -7,6 +9,7 @@ interface SpatialNavigationOptions {
   keyboard: boolean;
   /** Seletor dos elementos navegáveis da camada atual (tela ou modal). */
   scopeSelector: string;
+  buttonMap?: ControllerButtonMap;
   onBack?: () => void;
   onGuide?: () => void;
 }
@@ -17,25 +20,44 @@ const STICK_DEADZONE = 0.55;
 const FIRST_REPEAT_DELAY = 340;
 const REPEAT_INTERVAL = 150;
 
+function isTypingTarget(target: EventTarget | null): boolean {
+  return (
+    target instanceof HTMLElement &&
+    (target.tagName === 'INPUT' ||
+      target.tagName === 'TEXTAREA' ||
+      target.tagName === 'SELECT' ||
+      target.isContentEditable)
+  );
+}
+
 /**
  * Navegação espacial para Big Picture e controle:
  * - teclado (opcional): setas, Enter, Escape/Backspace
- * - controle: D-pad e analógico esquerdo para mover, A confirmar, B voltar, Guide alternar modo
+ * - controle: D-pad e analógico esquerdo para mover, confirmar, voltar e Guide
  * O foco visual é o foco real do navegador, então leitores de tela e teclado continuam funcionando.
  */
 export function useSpatialNavigation({
   keyboard,
   scopeSelector,
+  buttonMap,
   onBack,
   onGuide,
 }: SpatialNavigationOptions) {
   const keyboardRef = useRef(keyboard);
   const scopeRef = useRef(scopeSelector);
+  const buttonMapRef = useRef<ControllerButtonMap>(
+    buttonMap ?? { confirm: ACTION_BUTTONS.confirm, back: ACTION_BUTTONS.back, guide: ACTION_BUTTONS.guide },
+  );
   const onBackRef = useRef(onBack);
   const onGuideRef = useRef(onGuide);
 
   keyboardRef.current = keyboard;
   scopeRef.current = scopeSelector;
+  buttonMapRef.current = buttonMap ?? {
+    confirm: ACTION_BUTTONS.confirm,
+    back: ACTION_BUTTONS.back,
+    guide: ACTION_BUTTONS.guide,
+  };
   onBackRef.current = onBack;
   onGuideRef.current = onGuide;
 
@@ -114,6 +136,7 @@ export function useSpatialNavigation({
 
       if (best) {
         focusElement(best);
+        soundEngine.play('navigate');
       } else if (!(active instanceof HTMLElement && items.includes(active))) {
         const fallback = getDefaultItem(items);
         if (fallback) focusElement(fallback);
@@ -150,21 +173,19 @@ export function useSpatialNavigation({
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       const key = event.key;
+      const typing = isTypingTarget(event.target);
 
-      if (key === 'Escape' || (key === 'Backspace' && keyboardRef.current)) {
-        const target = event.target;
-        const isTyping =
-          target instanceof HTMLElement &&
-          (target.tagName === 'INPUT' ||
-            target.tagName === 'TEXTAREA' ||
-            target.isContentEditable);
-        if (!isTyping) {
+      if (key === 'Escape' || (key === 'Backspace' && keyboardRef.current && !typing)) {
+        if (!typing) {
           event.preventDefault();
           onBackRef.current?.();
+        } else if (key === 'Escape') {
+          (event.target as HTMLElement).blur();
         }
         return;
       }
 
+      if (typing) return;
       if (!keyboardRef.current) return;
 
       const direction: Direction | null =
@@ -189,6 +210,7 @@ export function useSpatialNavigation({
         const active = document.activeElement;
         if (active instanceof HTMLElement && items.includes(active)) {
           event.preventDefault();
+          soundEngine.play('confirm');
           active.click();
         }
       }
@@ -245,9 +267,16 @@ export function useSpatialNavigation({
         lastDirection = { x: 0, y: 0 };
       }
 
-      if (justPressed(ACTION_BUTTONS.confirm)) clickFocused();
-      if (justPressed(ACTION_BUTTONS.back)) onBackRef.current?.();
-      if (justPressed(ACTION_BUTTONS.guide) || justPressed(ACTION_BUTTONS.altGuide)) {
+      const mapping = buttonMapRef.current;
+      if (justPressed(mapping.confirm)) {
+        soundEngine.play('confirm');
+        clickFocused();
+      }
+      if (justPressed(mapping.back)) {
+        soundEngine.play('back');
+        onBackRef.current?.();
+      }
+      if (justPressed(mapping.guide) || justPressed(ACTION_BUTTONS.altGuide)) {
         onGuideRef.current?.();
       }
 

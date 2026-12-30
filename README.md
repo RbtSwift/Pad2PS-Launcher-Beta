@@ -6,7 +6,9 @@ Reconstrução do **Pad2PS Launcher** do zero, com inspiração no [Irori](https
 - **Dois modos de uso:** Desktop (mouse e teclado) e Big Picture (teclado ou controle).
 - **Feito em fases**, sem sobrecarregar o projeto. O Pad2PS Launcher atual continua intacto em [Pad2PS-Launcher](https://github.com/RbtSwift/Pad2PS-Launcher).
 
-A **Fase 0** está pronta: projeto novo em `desktop/`, Modo Desktop, Modo Big Picture, troca de modo por botão, `Ctrl+Shift+B` e botão Guide, navegação espacial por teclado e controle, dados de exemplo e persistência local.
+As **Fases 0 e 1** estão prontas: projeto novo em `desktop/`, Modo Desktop e Modo Big Picture, troca de modo por botão, `Ctrl+Shift+B` e botão Guide, navegação espacial por teclado e controle, dados de exemplo e persistência local.
+
+A tela de **Configurações** segue a organização do Irori: barra lateral em grupos, abas em cápsula, busca, destaque das opções alteradas, restaurar padrões, pré-visualização ao vivo de temas, cor de destaque, tamanho de capas, densidade, movimento, sons, layout e mapeamento de botões, teste de controle ao vivo, backup/importação das configurações e créditos.
 
 ## Como rodar
 

@@ -241,3 +241,147 @@ button {
     animation: none;
   }
 }
+
+/* ---- Preferências visuais aplicadas pelo app ---- */
+
+:root[data-reduce-motion="true"] *,
+:root[data-reduce-motion="true"] *::before,
+:root[data-reduce-motion="true"] *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+
+:root[data-ambient="false"] .app-bg {
+  background: var(--bg-deep);
+}
+
+:root[data-ambient="false"] .hero-bg {
+  background: transparent !important;
+}
+
+:root[data-ambient="false"] .bp-root {
+  background: #06060b !important;
+}
+
+:root[data-ambient="false"] .bp-glow {
+  display: none;
+}
+
+/* Grade da biblioteca do Modo Desktop */
+
+.library-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 1.25rem;
+  row-gap: 1.75rem;
+}
+
+@media (min-width: 640px) {
+  .library-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 768px) {
+  .library-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .library-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+:root[data-cover-size="small"] .library-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (min-width: 640px) {
+  :root[data-cover-size="small"] .library-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 768px) {
+  :root[data-cover-size="small"] .library-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  :root[data-cover-size="small"] .library-grid {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+  }
+}
+
+:root[data-cover-size="large"] .library-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (min-width: 768px) {
+  :root[data-cover-size="large"] .library-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  :root[data-cover-size="large"] .library-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+:root[data-density="compact"] .library-grid {
+  column-gap: 0.75rem;
+  row-gap: 1rem;
+}
+
+/* Cartões do Big Picture */
+
+.bp-card {
+  width: 8rem;
+}
+
+@media (min-width: 640px) {
+  .bp-card {
+    width: 9rem;
+  }
+}
+
+@media (min-width: 1280px) {
+  .bp-card {
+    width: 10rem;
+  }
+}
+
+:root[data-cover-size="small"] .bp-card {
+  width: 7rem;
+}
+
+@media (min-width: 1280px) {
+  :root[data-cover-size="small"] .bp-card {
+    width: 8rem;
+  }
+}
+
+:root[data-cover-size="large"] .bp-card {
+  width: 9.5rem;
+}
+
+@media (min-width: 1280px) {
+  :root[data-cover-size="large"] .bp-card {
+    width: 11.5rem;
+  }
+}
+
+:root[data-density="compact"] .bp-card {
+  width: 7rem;
+}
+
+@media (min-width: 1280px) {
+  :root[data-density="compact"] .bp-card {
+    width: 8.5rem;
+  }
+}

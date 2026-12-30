@@ -1,16 +1,31 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { AppSettings, Game, RouteId } from '@/core/models';
 import { SAMPLE_GAMES } from '@/core/sampleGames';
-import { loadSettings, saveSettings } from '@/core/storage';
+import {
+  DEFAULT_SETTINGS,
+  isHexColor,
+  loadSettings,
+  saveSettings,
+} from '@/core/storage';
 import { translate, type MessageKey } from '@/app/i18n';
 import { useSpatialNavigation } from '@/app/useSpatialNavigation';
+import { soundEngine } from '@/services/sound';
 import { DesktopShell } from '@/modes/desktop/DesktopShell';
 import { BigPictureShell } from '@/modes/bigpicture/BigPictureShell';
 import { GamePreviewModal } from '@/ui/GamePreviewModal';
 
+function hexToRgbString(hex: string): string {
+  const value = hex.replace('#', '');
+  const r = parseInt(value.slice(0, 2), 16);
+  const g = parseInt(value.slice(2, 4), 16);
+  const b = parseInt(value.slice(4, 6), 16);
+  return `${r}, ${g}, ${b}`;
+}
+
 export default function App() {
-  const [settings, setSettings] = useState<AppSettings>(() => loadSettings());
-  const [route, setRoute] = useState<RouteId>('library');
+  const [initialSettings] = useState<AppSettings>(() => loadSettings());
+  const [settings, setSettings] = useState<AppSettings>(initialSettings);
+  const [route, setRoute] = useState<RouteId>(() => initialSettings.startRoute);
   const [selectedGameId, setSelectedGameId] = useState(SAMPLE_GAMES[0].id);
   const [previewGame, setPreviewGame] = useState<Game | null>(null);
 
@@ -29,14 +44,32 @@ export default function App() {
     [selectedGameId],
   );
 
-  // Persistência e tema.
+  // Persistência, tema, preferências visuais e sons.
   useEffect(() => {
     saveSettings(settings);
-    document.documentElement.dataset.theme = settings.theme;
-    document.documentElement.lang = settings.language;
+
+    const root = document.documentElement;
+    root.dataset.theme = settings.theme;
+    root.lang = settings.language;
+    root.dataset.coverSize = settings.coverSize;
+    root.dataset.density = settings.density;
+    root.dataset.reduceMotion = String(settings.reduceMotion);
+    root.dataset.ambient = String(settings.ambientEffects);
+
+    if (isHexColor(settings.accent)) {
+      root.style.setProperty('--accent', settings.accent);
+      root.style.setProperty('--accent-rgb', hexToRgbString(settings.accent));
+    } else {
+      root.style.removeProperty('--accent');
+      root.style.removeProperty('--accent-rgb');
+    }
+
+    soundEngine.setEnabled(settings.soundEnabled);
+    soundEngine.setVolume(settings.soundVolume);
   }, [settings]);
 
   const toggleMode = useCallback(() => {
+    soundEngine.play('toggle');
     setSettings((previous) => ({
       ...previous,
       mode: previous.mode === 'desktop' ? 'bigpicture' : 'desktop',
@@ -47,6 +80,26 @@ export default function App() {
     setSettings((previous) => ({
       ...previous,
       language: previous.language === 'pt-BR' ? 'en-US' : 'pt-BR',
+    }));
+  }, []);
+
+  const handleSettingsChange = useCallback((next: AppSettings) => {
+    setSettings(next);
+  }, []);
+
+  const handleResetSettings = useCallback(() => {
+    setSettings((previous) => ({
+      ...DEFAULT_SETTINGS,
+      buttonMap: { ...DEFAULT_SETTINGS.buttonMap },
+      mode: previous.mode,
+    }));
+  }, []);
+
+  const handleImportSettings = useCallback((next: AppSettings) => {
+    setSettings((previous) => ({
+      ...next,
+      buttonMap: { ...next.buttonMap },
+      mode: previous.mode,
     }));
   }, []);
 
@@ -88,10 +141,11 @@ export default function App() {
 
   // Tela cheia no Big Picture (Electron e navegador como fallback).
   useEffect(() => {
-    const isBigPicture = settings.mode === 'bigpicture';
-    window.pad2ps?.setFullscreen(isBigPicture);
+    const shouldFullscreen =
+      settings.mode === 'bigpicture' && settings.autoFullscreen;
+    window.pad2ps?.setFullscreen(shouldFullscreen);
 
-    if (isBigPicture) {
+    if (shouldFullscreen) {
       if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
         document.documentElement.requestFullscreen().catch(() => {
           // Sem gesto do usuário ou sem suporte: o layout de tela cheia continua.
@@ -102,47 +156,40 @@ export default function App() {
         // Ignora falha ao sair da tela cheia.
       });
     }
-  }, [settings.mode]);
+  }, [settings.mode, settings.autoFullscreen]);
 
   // Navegação por controle (sempre) e teclado/setas (Big Picture).
   useSpatialNavigation({
     keyboard: settings.mode === 'bigpicture',
     scopeSelector: previewGame ? '[data-spatial-modal]' : '[data-spatial]',
+    buttonMap: settings.buttonMap,
     onBack: closePreview,
     onGuide: toggleMode,
   });
 
   const isBigPicture = settings.mode === 'bigpicture';
 
+  const sharedProps = {
+    games: visibleGames,
+    selectedGame,
+    route,
+    settings,
+    t,
+    onRouteChange: handleRouteChange,
+    onSelectGame: handleSelectGame,
+    onOpenGame: handleOpenGame,
+    onToggleMode: toggleMode,
+    onSettingsChange: handleSettingsChange,
+    onResetSettings: handleResetSettings,
+    onImportSettings: handleImportSettings,
+  };
+
   return (
     <div className="h-screen w-screen overflow-hidden">
       {isBigPicture ? (
-        <BigPictureShell
-          games={visibleGames}
-          selectedGame={selectedGame}
-          route={route}
-          mode={settings.mode}
-          language={settings.language}
-          t={t}
-          onRouteChange={handleRouteChange}
-          onSelectGame={handleSelectGame}
-          onOpenGame={handleOpenGame}
-          onToggleMode={toggleMode}
-        />
+        <BigPictureShell {...sharedProps} />
       ) : (
-        <DesktopShell
-          games={visibleGames}
-          selectedGame={selectedGame}
-          route={route}
-          mode={settings.mode}
-          language={settings.language}
-          t={t}
-          onRouteChange={handleRouteChange}
-          onSelectGame={handleSelectGame}
-          onOpenGame={handleOpenGame}
-          onToggleMode={toggleMode}
-          onToggleLanguage={toggleLanguage}
-        />
+        <DesktopShell {...sharedProps} onToggleLanguage={toggleLanguage} />
       )}
 
       {previewGame && (

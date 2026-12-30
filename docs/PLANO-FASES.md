@@ -246,7 +246,7 @@ Fase 8  Extras e empacotamento
 | Fase | Status |
 | --- | --- |
 | 0 — Fundação e dois modos | Concluída (30/12/2026) |
-| 1 — Configurações | Não iniciada |
+| 1 — Configurações | Concluída (30/12/2026) |
 | 2 — Núcleo da biblioteca | Não iniciada |
 | 3 — Big Picture completo | Não iniciada |
 | 4 — Biblioteca avançada | Não iniciada |
