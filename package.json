@@ -1,0 +1,13 @@
+{
+  "name": "pad2ps-launcher-beta-workspace",
+  "private": true,
+  "version": "0.1.0",
+  "license": "MIT",
+  "scripts": {
+    "dev": "cd desktop && bun run dev",
+    "build": "cd desktop && bun run build",
+    "preview": "cd desktop && bun run preview",
+    "lint": "cd desktop && bun run lint",
+    "electron": "cd desktop && bun run electron"
+  }
+}

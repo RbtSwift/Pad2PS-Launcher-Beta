@@ -6,7 +6,20 @@ Reconstrução do **Pad2PS Launcher** do zero, com inspiração no [Irori](https
 - **Dois modos de uso:** Desktop (mouse e teclado) e Big Picture (teclado ou controle).
 - **Feito em fases**, sem sobrecarregar o projeto. O Pad2PS Launcher atual continua intacto em [Pad2PS-Launcher](https://github.com/RbtSwift/Pad2PS-Launcher).
 
-> Este repositório ainda está em planejamento. O código começa na Fase 0.
+A **Fase 0** está pronta: projeto novo em `desktop/`, Modo Desktop, Modo Big Picture, troca de modo por botão, `Ctrl+Shift+B` e botão Guide, navegação espacial por teclado e controle, dados de exemplo e persistência local.
+
+## Como rodar
+
+```bash
+cd desktop
+bun install
+bun run dev          # interface em http://127.0.0.1:3000
+bun run lint         # TypeScript
+bun run build        # build de produção em dist/
+bun run electron     # abre a janela Electron (use --big-screen para iniciar no Big Picture)
+```
+
+Na raiz também funcionam `bun run dev`, `bun run build` e `bun run lint`.
 
 ## Documentos
 

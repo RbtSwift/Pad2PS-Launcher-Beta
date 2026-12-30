@@ -1,0 +1,70 @@
+{
+  "name": "pad2ps-launcher-beta",
+  "private": true,
+  "version": "0.1.0",
+  "license": "MIT",
+  "type": "module",
+  "main": "electron/main.cjs",
+  "description": "Pad2PS Launcher Beta — central de jogos com modo Desktop e Big Picture",
+  "author": {
+    "name": "Pad2PS (Ravi Rosa)",
+    "email": "pad2ps@eusolravi.com.br"
+  },
+  "homepage": "https://github.com/RbtSwift/Pad2PS-Launcher-Beta",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/RbtSwift/Pad2PS-Launcher-Beta.git"
+  },
+  "trustedDependencies": [
+    "electron"
+  ],
+  "scripts": {
+    "dev": "vite --port=3000 --host=127.0.0.1",
+    "build": "vite build",
+    "preview": "vite preview --port=4173 --host=127.0.0.1",
+    "lint": "tsc --noEmit",
+    "electron": "electron ."
+  },
+  "dependencies": {
+    "lucide-react": "^0.546.0",
+    "react": "^19.0.1",
+    "react-dom": "^19.0.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.3",
+    "@types/node": "^22.14.0",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.1.1",
+    "electron": "45.3.4",
+    "tailwindcss": "^4.3.3",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.0"
+  },
+  "build": {
+    "appId": "io.github.rbtswift.Pad2PSLauncherBeta",
+    "productName": "Pad2PS Launcher Beta",
+    "copyright": "Copyright © 2026 Pad2PS (Ravi Rosa)",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "package.json"
+    ],
+    "linux": {
+      "executableName": "pad2ps-launcher-beta",
+      "category": "Game",
+      "target": [
+        "AppImage"
+      ]
+    },
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    }
+  }
+}
