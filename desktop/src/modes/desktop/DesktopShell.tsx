@@ -6,6 +6,8 @@ import { Logo } from '@/ui/Logo';
 import { ModeToggle } from '@/ui/ModeToggle';
 import { SettingsScreen } from '@/features/settings/SettingsScreen';
 import { LibraryToolbar } from '@/features/library/LibraryToolbar';
+import { FocusCollection } from '@/features/library/FocusCollection';
+import { VirtualizedCollection } from '@/features/library/VirtualizedCollection';
 import type { ShellProps } from '@/modes/types';
 
 interface DesktopShellProps extends ShellProps {
@@ -25,6 +27,16 @@ export function DesktopShell({
   onSourceFilterChange,
   sort,
   onSortChange,
+  collection,
+  onCollectionChange,
+  platformFilter,
+  onPlatformFilterChange,
+  platformOptions,
+  genreFilter,
+  onGenreFilterChange,
+  genreOptions,
+  view,
+  onViewChange,
   scanning,
   onScan,
   onScanAsync,
@@ -40,9 +52,16 @@ export function DesktopShell({
   folders,
   onFoldersChange,
   onImportPad2ps,
+  removedGames,
+  onRestoreGame,
+  onOpenCommandPalette,
 }: DesktopShellProps) {
   const heroGame = selectedGame;
-  const hasFilters = query.trim().length > 0 || sourceFilter !== 'all';
+  const hasFilters =
+    query.trim().length > 0 ||
+    sourceFilter !== 'all' ||
+    collection !== 'all' ||
+    Boolean(platformFilter || genreFilter);
 
   const navItems: Array<{ id: RouteId; label: string; icon: typeof LayoutGrid }> = [
     { id: 'library', label: t('library'), icon: LayoutGrid },
@@ -138,12 +157,14 @@ export function DesktopShell({
             onFoldersChange={onFoldersChange}
             onScan={onScanAsync}
             onImportPad2ps={onImportPad2ps}
+            removedGames={removedGames}
+            onRestoreGame={onRestoreGame}
           />
         </div>
       ) : (
         <>
           <main className="thin-scrollbar relative z-10 flex-1 overflow-y-auto">
-            <section
+            {view !== 'focus' && <section
               className="hero-bg relative border-b border-[var(--border-subtle)]"
               style={
                 heroGame
@@ -263,7 +284,7 @@ export function DesktopShell({
                   )}
                 </div>
               )}
-            </section>
+            </section>}
 
             <section className="mx-auto max-w-7xl px-6 py-8 lg:px-10 lg:py-10">
               <div className="mb-4 flex flex-wrap items-end justify-between gap-4">
@@ -286,6 +307,17 @@ export function DesktopShell({
                   onSourceFilterChange={onSourceFilterChange}
                   sort={sort}
                   onSortChange={onSortChange}
+                  collection={collection}
+                  onCollectionChange={onCollectionChange}
+                  platform={platformFilter}
+                  onPlatformChange={onPlatformFilterChange}
+                  platformOptions={platformOptions}
+                  genre={genreFilter}
+                  onGenreChange={onGenreFilterChange}
+                  genreOptions={genreOptions}
+                  view={view}
+                  onViewChange={onViewChange}
+                  onOpenCommandPalette={onOpenCommandPalette}
                   scanning={scanning}
                   onAddGame={onAddGame}
                   onScan={onScan}
@@ -297,10 +329,52 @@ export function DesktopShell({
                 <div className="glass-panel rounded-3xl p-10 text-center text-sm text-[var(--text-secondary)]">
                   {emptyGridText}
                 </div>
+              ) : view === 'focus' ? (
+                <FocusCollection
+                  games={games}
+                  selectedGame={heroGame}
+                  variant="desktop"
+                  t={t}
+                  onSelectGame={onSelectGame}
+                  onOpenGame={onOpenGame}
+                />
               ) : (
-                <div className="library-grid">
-                  {games.map((game) => {
+                <VirtualizedCollection
+                  items={games}
+                  variant="desktop"
+                  view={view}
+                  coverSize={settings.coverSize}
+                  label={t(`view.${view}`)}
+                  renderItem={(game) => {
                     const selected = game.id === heroGame?.id;
+                    if (view === 'list') {
+                      return (
+                        <button
+                          key={game.id}
+                          type="button"
+                          data-spatial="true"
+                          aria-pressed={selected}
+                          onClick={() => {
+                            onSelectGame(game.id);
+                            onOpenGame(game);
+                          }}
+                          onFocus={() => onSelectGame(game.id)}
+                          className="flex h-full w-full items-center gap-4 overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]/70 p-2 text-left transition-colors hover:border-[var(--accent)]"
+                          style={selected ? { borderColor: 'var(--accent)' } : undefined}
+                        >
+                          <GameArt game={game} variant="wide" showTitle={false} className="h-full w-32 shrink-0" />
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate font-semibold text-[var(--text-primary)]">
+                              {game.title}
+                            </span>
+                            <span className="mt-1 block truncate text-xs text-[var(--text-secondary)]">
+                              {[game.platformLabel, game.genre, game.releaseYear || ''].filter(Boolean).join(' · ')}
+                            </span>
+                          </span>
+                          {game.favorite && <Heart size={16} fill="currentColor" className="mr-3 shrink-0 text-[var(--accent)]" />}
+                        </button>
+                      );
+                    }
                     return (
                       <button
                         key={game.id}
@@ -314,7 +388,7 @@ export function DesktopShell({
                         }}
                         onFocus={() => onSelectGame(game.id)}
                         onMouseEnter={() => onSelectGame(game.id)}
-                        className="group rounded-2xl text-left transition-transform duration-200 hover:-translate-y-1"
+                        className="group h-full min-w-0 rounded-2xl text-left transition-transform duration-200 hover:-translate-y-1"
                       >
                         <div
                           className="rounded-2xl transition-all duration-200"
@@ -356,8 +430,8 @@ export function DesktopShell({
                         </p>
                       </button>
                     );
-                  })}
-                </div>
+                  }}
+                />
               )}
             </section>
           </main>

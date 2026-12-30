@@ -104,6 +104,30 @@ ipcMain.handle('covers:search', async (_event, payload) => {
   }
 });
 
+ipcMain.handle('metadata:search', async (_event, payload) => {
+  const query = typeof payload?.query === 'string' ? payload.query : '';
+  const priority = Array.isArray(payload?.priority)
+    ? payload.priority.filter((item) => item === 'steam' || item === 'steamgriddb').slice(0, 2)
+    : [];
+  const language = payload?.language === 'pt-BR' ? 'pt-BR' : 'en-US';
+  if (!query.trim()) return { results: [], missingKey: !STEAMGRIDDB_API_KEY, errors: [] };
+  try {
+    return await library.searchMetadata({
+      query,
+      priority,
+      apiKey: STEAMGRIDDB_API_KEY,
+      language,
+      fetchImpl: fetch,
+    });
+  } catch (error) {
+    return {
+      results: [],
+      missingKey: !STEAMGRIDDB_API_KEY,
+      errors: [error?.message || 'Falha ao buscar metadata.'],
+    };
+  }
+});
+
 ipcMain.handle('dialog:choose-folder', async () => {
   if (!mainWindow) return { path: '' };
   try {

@@ -631,6 +631,127 @@ async function searchCovers({ query, consoleSystem, apiKey, fetchImpl = globalTh
   return { results, missingKey, errors };
 }
 
+function metadataYear(value) {
+  const match = /\b(19|20)\d{2}\b/.exec(String(value || ''));
+  return match ? Number(match[0]) : 0;
+}
+
+async function searchSteamMetadata(term, language, fetchImpl) {
+  const locale = language === 'pt-BR' ? 'brazilian' : 'english';
+  const country = language === 'pt-BR' ? 'br' : 'us';
+  const searchRes = await fetchWithTimeout(
+    fetchImpl,
+    `https://store.steampowered.com/api/storesearch/?term=${encodeURIComponent(term)}&l=${locale}&cc=${country}`,
+  );
+  if (!searchRes.ok) throw new Error(`Steam Store respondeu com HTTP ${searchRes.status}.`);
+  const searchJson = await searchRes.json();
+  const items = Array.isArray(searchJson?.items) ? searchJson.items.slice(0, 5) : [];
+  const details = await Promise.all(
+    items.map(async (item) => {
+      if (!item || !Number.isInteger(Number(item.id)) || Number(item.id) <= 0) return null;
+      const appId = Number(item.id);
+      const detailRes = await fetchWithTimeout(
+        fetchImpl,
+        `https://store.steampowered.com/api/appdetails?appids=${appId}&l=${locale}`,
+      );
+      if (!detailRes.ok) return null;
+      const detailJson = await detailRes.json();
+      const data = detailJson?.[String(appId)]?.data;
+      if (!data || data.type !== 'game') return null;
+      const releaseDate =
+        typeof data.release_date?.date === 'string' ? data.release_date.date : '';
+      const genres = Array.isArray(data.genres)
+        ? data.genres
+            .map((genre) => (typeof genre?.description === 'string' ? genre.description : ''))
+            .filter(Boolean)
+            .slice(0, 3)
+            .join(', ')
+        : '';
+      return {
+        id: `steam-${appId}`,
+        title: typeof data.name === 'string' && data.name ? data.name : String(item.name || ''),
+        source: 'steam',
+        platform: 'Steam',
+        platformLabel: 'Steam',
+        genre: genres,
+        releaseYear: metadataYear(releaseDate),
+        description: typeof data.short_description === 'string' ? data.short_description : '',
+        coverUrl: typeof data.header_image === 'string' ? data.header_image : '',
+        steamAppId: appId,
+      };
+    }),
+  );
+  return details.filter((item) => item && item.title);
+}
+
+async function searchSteamGridDbMetadata(term, apiKey, fetchImpl) {
+  const auth = { headers: { Authorization: `Bearer ${apiKey}` } };
+  const searchRes = await fetchWithTimeout(
+    fetchImpl,
+    `https://www.steamgriddb.com/api/v2/search/autocomplete/${encodeURIComponent(term)}`,
+    auth,
+  );
+  if (!searchRes.ok) throw new Error(`SteamGridDB respondeu com HTTP ${searchRes.status}.`);
+  const searchJson = await searchRes.json();
+  const matches = Array.isArray(searchJson?.data) ? searchJson.data.slice(0, 5) : [];
+  const details = await Promise.all(
+    matches.map(async (match) => {
+      if (!match?.id) return null;
+      const detailRes = await fetchWithTimeout(
+        fetchImpl,
+        `https://www.steamgriddb.com/api/v2/games/id/${encodeURIComponent(String(match.id))}`,
+        auth,
+      );
+      if (!detailRes.ok) return null;
+      const detailJson = await detailRes.json();
+      const game = Array.isArray(detailJson?.data) ? detailJson.data[0] : null;
+      if (!game || typeof game.name !== 'string' || !game.name) return null;
+      return {
+        id: `steamgriddb-${game.id}`,
+        title: game.name,
+        source: 'steamgriddb',
+        releaseYear: metadataYear(game.release_date),
+      };
+    }),
+  );
+  return details.filter(Boolean);
+}
+
+async function searchMetadata({
+  query,
+  priority,
+  apiKey,
+  language,
+  fetchImpl = globalThis.fetch,
+} = {}) {
+  const term = String(query || '').trim().slice(0, 160);
+  const allowed = ['steam', 'steamgriddb'];
+  const sources = Array.isArray(priority)
+    ? priority.filter((source, index, list) => allowed.includes(source) && list.indexOf(source) === index)
+    : allowed;
+  for (const source of allowed) {
+    if (!sources.includes(source)) sources.push(source);
+  }
+  const results = [];
+  const errors = [];
+  const missingKey = !apiKey;
+  if (!term || typeof fetchImpl !== 'function') return { results, missingKey, errors };
+
+  for (const source of sources) {
+    if (source === 'steamgriddb' && !apiKey) continue;
+    try {
+      const matches =
+        source === 'steam'
+          ? await searchSteamMetadata(term, language, fetchImpl)
+          : await searchSteamGridDbMetadata(term, apiKey, fetchImpl);
+      results.push(...matches);
+    } catch (error) {
+      errors.push(error && error.message ? error.message : `Falha ao consultar ${source}.`);
+    }
+  }
+  return { results, missingKey, errors };
+}
+
 // ---------------------------------------------------------------------------
 // Lançamento de jogos
 // ---------------------------------------------------------------------------
@@ -729,6 +850,7 @@ module.exports = {
   scanManualFolders,
   scanAll,
   searchCovers,
+  searchMetadata,
   libretroTitleVariants,
   libretroReposFor,
   resolveLaunch,

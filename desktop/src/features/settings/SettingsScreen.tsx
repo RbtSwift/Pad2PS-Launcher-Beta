@@ -1,6 +1,8 @@
 import {
   Check,
+  ChevronDown,
   ChevronRight,
+  ChevronUp,
   Cpu,
   Database,
   Download,
@@ -23,7 +25,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
-import type { AppSettings } from '@/core/models';
+import type { AppSettings, Game } from '@/core/models';
 import {
   DEFAULT_SETTINGS,
   LIBRARY_KEY,
@@ -164,8 +166,6 @@ const PLACEHOLDERS: Record<string, { titleKey: string; descKey: string }> = {
     titleKey: 'placeholder.phase8',
     descKey: 'placeholder.phase8.performance',
   },
-  'library/metadata': { titleKey: 'placeholder.phase4', descKey: 'placeholder.phase4.metadata' },
-  'library/removed': { titleKey: 'placeholder.phase4', descKey: 'placeholder.phase4.removed' },
   'emulators/catalog': {
     titleKey: 'placeholder.phase7',
     descKey: 'placeholder.phase7.emulators',
@@ -203,6 +203,8 @@ interface SettingsScreenProps {
   onFoldersChange: (next: string[]) => void;
   onScan: () => Promise<ScanSummary>;
   onImportPad2ps: (raw: unknown) => ImportSummary;
+  removedGames: Game[];
+  onRestoreGame: (id: string) => void;
 }
 
 export function SettingsScreen({
@@ -216,6 +218,8 @@ export function SettingsScreen({
   onFoldersChange,
   onScan,
   onImportPad2ps,
+  removedGames,
+  onRestoreGame,
 }: SettingsScreenProps) {
   const [activeSection, setActiveSection] = useState<SectionId>('general');
   const [activeTab, setActiveTab] = useState<Record<SectionId, string>>(() => {
@@ -232,7 +236,10 @@ export function SettingsScreen({
     () =>
       SETTINGS_FIELDS.filter(
         (field) => field.get(settings) !== field.get(DEFAULT_SETTINGS),
-      ).length,
+      ).length +
+      (JSON.stringify(settings.metadataPriority) === JSON.stringify(DEFAULT_SETTINGS.metadataPriority)
+        ? 0
+        : 1),
     [settings],
   );
 
@@ -240,7 +247,11 @@ export function SettingsScreen({
     SETTINGS_FIELDS.filter(
       (field) =>
         field.section === section && field.get(settings) !== field.get(DEFAULT_SETTINGS),
-    ).length;
+    ).length +
+    (section === 'library' &&
+    JSON.stringify(settings.metadataPriority) !== JSON.stringify(DEFAULT_SETTINGS.metadataPriority)
+      ? 1
+      : 0);
 
   const searchResults = useMemo(() => {
     if (!isSearching) return [];
@@ -293,6 +304,12 @@ export function SettingsScreen({
     }
     if (key === 'library/scanner') {
       return <ScannerPanel t={t} onScan={onScan} onImportPad2ps={onImportPad2ps} />;
+    }
+    if (key === 'library/metadata') {
+      return <MetadataPriorityPanel settings={settings} t={t} onChange={onChange} />;
+    }
+    if (key === 'library/removed') {
+      return <RemovedGamesPanel games={removedGames} t={t} onRestore={onRestoreGame} />;
     }
     if (currentTab === 'test') return <ControllerTester t={t} />;
     if (currentTab === 'backup') {
@@ -1009,6 +1026,141 @@ function PlaceholderCard({
           <p className="mt-2 text-sm leading-relaxed text-[var(--text-secondary)]">{t(descKey)}</p>
         </div>
       </div>
+    </div>
+  );
+}
+
+function MetadataPriorityPanel({
+  settings,
+  t,
+  onChange,
+}: {
+  settings: AppSettings;
+  t: (key: string) => string;
+  onChange: (next: AppSettings) => void;
+}) {
+  const move = (index: number, direction: -1 | 1) => {
+    const nextIndex = index + direction;
+    if (nextIndex < 0 || nextIndex >= settings.metadataPriority.length) return;
+    const priority = [...settings.metadataPriority];
+    [priority[index], priority[nextIndex]] = [priority[nextIndex], priority[index]];
+    onChange({ ...settings, metadataPriority: priority });
+  };
+
+  return (
+    <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]/70 p-5">
+      <h3 className="font-display text-lg font-bold text-[var(--text-primary)]">
+        {t('metadata.priorityTitle')}
+      </h3>
+      <p className="mt-1 text-sm leading-relaxed text-[var(--text-secondary)]">
+        {t('metadata.priorityHint')}
+      </p>
+      <ol className="mt-4 space-y-2">
+        {settings.metadataPriority.map((source, index) => (
+          <li
+            key={source}
+            className="flex items-center gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-deep)]/45 p-3"
+          >
+            <span className="font-mono-tech grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[var(--bg-elevated)] text-xs font-bold text-[var(--accent)]">
+              {index + 1}
+            </span>
+            <span className="flex-1 font-semibold text-[var(--text-primary)]">
+              {t(`metadata.source.${source}`)}
+            </span>
+            <button
+              type="button"
+              data-spatial="true"
+              aria-label={`${t('metadata.moveUp')}: ${t(`metadata.source.${source}`)}`}
+              disabled={index === 0}
+              onClick={() => move(index, -1)}
+              className="grid h-9 w-9 place-items-center rounded-lg border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:border-[var(--accent)] disabled:opacity-35"
+            >
+              <ChevronUp size={16} />
+            </button>
+            <button
+              type="button"
+              data-spatial="true"
+              aria-label={`${t('metadata.moveDown')}: ${t(`metadata.source.${source}`)}`}
+              disabled={index === settings.metadataPriority.length - 1}
+              onClick={() => move(index, 1)}
+              className="grid h-9 w-9 place-items-center rounded-lg border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:border-[var(--accent)] disabled:opacity-35"
+            >
+              <ChevronDown size={16} />
+            </button>
+          </li>
+        ))}
+      </ol>
+      {JSON.stringify(settings.metadataPriority) !==
+        JSON.stringify(DEFAULT_SETTINGS.metadataPriority) && (
+        <button
+          type="button"
+          data-spatial="true"
+          onClick={() =>
+            onChange({
+              ...settings,
+              metadataPriority: [...DEFAULT_SETTINGS.metadataPriority],
+            })
+          }
+          className="mt-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--accent)]"
+        >
+          {t('metadata.restorePriority')}
+        </button>
+      )}
+      <p className="mt-3 text-xs leading-relaxed text-[var(--text-secondary)]">
+        {t('metadata.providersHint')}
+      </p>
+    </div>
+  );
+}
+
+function RemovedGamesPanel({
+  games,
+  t,
+  onRestore,
+}: {
+  games: Game[];
+  t: (key: string) => string;
+  onRestore: (id: string) => void;
+}) {
+  return (
+    <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]/70 p-5">
+      <h3 className="font-display text-lg font-bold text-[var(--text-primary)]">
+        {t('removed.title')}
+      </h3>
+      <p className="mt-1 text-sm leading-relaxed text-[var(--text-secondary)]">
+        {t('removed.desc')}
+      </p>
+      {games.length === 0 ? (
+        <p className="mt-4 rounded-xl border border-dashed border-[var(--border-subtle)] p-4 text-sm text-[var(--text-secondary)]">
+          {t('removed.empty')}
+        </p>
+      ) : (
+        <ul className="mt-4 space-y-2">
+          {games.map((game) => (
+            <li
+              key={game.id}
+              className="flex items-center gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-deep)]/45 p-3"
+            >
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-semibold text-[var(--text-primary)]">
+                  {game.title}
+                </span>
+                <span className="mt-0.5 block truncate text-xs text-[var(--text-secondary)]">
+                  {game.platformLabel}{game.genre ? ` · ${game.genre}` : ''}
+                </span>
+              </span>
+              <button
+                type="button"
+                data-spatial="true"
+                onClick={() => onRestore(game.id)}
+                className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--accent)]"
+              >
+                {t('removed.restore')}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

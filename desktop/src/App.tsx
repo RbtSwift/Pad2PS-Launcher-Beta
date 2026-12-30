@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { AppSettings, Game, RouteId } from '@/core/models';
+import type { AppSettings, Game, LibraryView, RouteId } from '@/core/models';
 import {
   applySession,
   filterAndSortGames,
   formatDuration,
   mergeImportedGames,
   mergeScannedGames,
+  type SmartCollection,
   type LibrarySort,
   type SourceFilter,
 } from '@/core/library';
@@ -26,6 +27,7 @@ import { BigPictureShell } from '@/modes/bigpicture/BigPictureShell';
 import type { ImportSummary, ScanSummary } from '@/modes/types';
 import { GamePage } from '@/features/library/GamePage';
 import { GameFormModal } from '@/features/library/GameFormModal';
+import { CommandPalette } from '@/features/library/CommandPalette';
 import { LaunchOverlay, type LaunchState } from '@/features/library/LaunchOverlay';
 import { BigPictureKeyboard } from '@/ui/BigPictureKeyboard';
 import { ToastStack } from '@/ui/ToastStack';
@@ -62,6 +64,11 @@ export default function App() {
   const [query, setQuery] = useState('');
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>('all');
   const [sort, setSort] = useState<LibrarySort>('title');
+  const [collection, setCollection] = useState<SmartCollection>('all');
+  const [platformFilter, setPlatformFilter] = useState('');
+  const [genreFilter, setGenreFilter] = useState('');
+  const [view, setView] = useState<LibraryView>('grid');
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [launch, setLaunch] = useState<LaunchState | null>(null);
@@ -111,16 +118,52 @@ export default function App() {
     }, 5200);
   }, []);
 
+  const activeGames = useMemo(() => games.filter((game) => !game.removedAt), [games]);
+  const removedGames = useMemo(
+    () =>
+      games
+        .filter((game) => Boolean(game.removedAt))
+        .sort((a, b) => Date.parse(b.removedAt ?? '') - Date.parse(a.removedAt ?? '')),
+    [games],
+  );
+  const platformOptions = useMemo(
+    () =>
+      Array.from(new Set(activeGames.map((game) => game.platformLabel).filter(Boolean))).sort((a, b) =>
+        a.localeCompare(b, settings.language),
+      ),
+    [activeGames, settings.language],
+  );
+  const genreOptions = useMemo(
+    () =>
+      Array.from(new Set(activeGames.map((game) => game.genre.trim()).filter(Boolean))).sort((a, b) =>
+        a.localeCompare(b, settings.language),
+      ),
+    [activeGames, settings.language],
+  );
+
   const filteredGames = useMemo(
     () =>
-      filterAndSortGames(games, {
+      filterAndSortGames(activeGames, {
         search: query,
         source: sourceFilter,
         favoritesOnly: route === 'favorites',
+        collection,
+        platform: platformFilter,
+        genre: genreFilter,
         sort,
         language: settings.language,
       }),
-    [games, query, sourceFilter, route, sort, settings.language],
+    [
+      activeGames,
+      query,
+      sourceFilter,
+      route,
+      collection,
+      platformFilter,
+      genreFilter,
+      sort,
+      settings.language,
+    ],
   );
 
   const selectedGame = useMemo(
@@ -278,7 +321,7 @@ export default function App() {
     (nextRoute: RouteId) => {
       setRoute(nextRoute);
       if (nextRoute === 'favorites') {
-        const favorites = gamesRef.current.filter((game) => game.favorite);
+        const favorites = gamesRef.current.filter((game) => game.favorite && !game.removedAt);
         const current = gamesRef.current.find((game) => game.id === selectedGameId);
         if (favorites.length > 0 && (!current || !current.favorite)) {
           setSelectedGameId(favorites[0].id);
@@ -328,8 +371,11 @@ export default function App() {
 
   const handleRemoveGame = useCallback(
     (id: string) => {
-      const remaining = gamesRef.current.filter((game) => game.id !== id);
-      setGames(remaining);
+      const removedAt = new Date().toISOString();
+      const remaining = gamesRef.current.filter((game) => game.id !== id && !game.removedAt);
+      setGames((previous) =>
+        previous.map((game) => (game.id === id ? { ...game, removedAt } : game)),
+      );
       if (selectedGameId === id) {
         setSelectedGameId(remaining[0]?.id ?? '');
       }
@@ -338,6 +384,21 @@ export default function App() {
     },
     [previewGameId, pushToast, selectedGameId],
   );
+
+  const handleRestoreGame = useCallback((id: string) => {
+    setGames((previous) =>
+      previous.map((game) => {
+        if (game.id !== id) return game;
+        const { removedAt: _removedAt, ...restored } = game;
+        return restored;
+      }),
+    );
+  }, []);
+
+  const handleCollectionChange = useCallback((next: SmartCollection) => {
+    setCollection(next);
+    if (next === 'recent') setSort('recent');
+  }, []);
 
   const handleFoldersChange = useCallback((next: string[]) => {
     setFolders(Array.from(new Set(next.map((item) => item.trim()).filter(Boolean))));
@@ -541,6 +602,14 @@ export default function App() {
   // Atalho Ctrl+Shift+B alterna entre Desktop e Big Picture.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.ctrlKey && !event.shiftKey && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        if (handleUserActivity()) return;
+        if (!formState && !previewGameId && !launch?.visible) {
+          setCommandPaletteOpen((open) => !open);
+        }
+        return;
+      }
       if (event.ctrlKey && event.shiftKey && event.key.toLowerCase() === 'b') {
         event.preventDefault();
         if (handleUserActivity()) return;
@@ -549,7 +618,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleUserActivity, toggleMode]);
+  }, [formState, handleUserActivity, launch?.visible, previewGameId, toggleMode]);
 
   // Tela cheia no Big Picture (Electron e navegador como fallback).
   useEffect(() => {
@@ -575,6 +644,10 @@ export default function App() {
       closeBigPictureKeyboard();
       return;
     }
+    if (commandPaletteOpen) {
+      setCommandPaletteOpen(false);
+      return;
+    }
     if (formState) {
       setFormState(null);
       return;
@@ -587,6 +660,7 @@ export default function App() {
   }, [
     closeBigPictureKeyboard,
     closePreview,
+    commandPaletteOpen,
     formState,
     handleHideLaunch,
     launch,
@@ -599,7 +673,11 @@ export default function App() {
     isBigPicture && !screensaverActive && activeTextInput?.isConnected,
   );
   const keyboardScope = '[data-bp-text-active="true"], [data-spatial-keyboard="true"]';
-  const scopeSelector = keyboardOpen
+  const scopeSelector = commandPaletteOpen
+    ? keyboardOpen
+      ? keyboardScope
+      : '[data-spatial-modal]'
+    : keyboardOpen
     ? keyboardScope
     : formState
       ? '[data-spatial-form]'
@@ -621,7 +699,7 @@ export default function App() {
 
   const sharedProps = {
     games: filteredGames,
-    libraryCount: games.length,
+    libraryCount: activeGames.length,
     selectedGame,
     route,
     settings,
@@ -630,6 +708,16 @@ export default function App() {
     onQueryChange: setQuery,
     sourceFilter,
     onSourceFilterChange: setSourceFilter,
+    collection,
+    onCollectionChange: handleCollectionChange,
+    platformFilter,
+    onPlatformFilterChange: setPlatformFilter,
+    platformOptions,
+    genreFilter,
+    onGenreFilterChange: setGenreFilter,
+    genreOptions,
+    view,
+    onViewChange: setView,
     sort,
     onSortChange: setSort,
     scanning,
@@ -645,6 +733,9 @@ export default function App() {
     folders,
     onFoldersChange: handleFoldersChange,
     onImportPad2ps: importPad2ps,
+    removedGames,
+    onRestoreGame: handleRestoreGame,
+    onOpenCommandPalette: () => setCommandPaletteOpen(true),
     onScanAsync: runScan,
     screensaverActive,
     onScreensaverWake: handleUserActivity,
@@ -656,6 +747,25 @@ export default function App() {
         <BigPictureShell {...sharedProps} />
       ) : (
         <DesktopShell {...sharedProps} onToggleLanguage={toggleLanguage} />
+      )}
+
+      {commandPaletteOpen && (
+        <CommandPalette
+          games={activeGames}
+          settings={settings}
+          t={t}
+          onClose={() => setCommandPaletteOpen(false)}
+          onRouteChange={handleRouteChange}
+          onOpenGame={(game) => {
+            setQuery('');
+            setSourceFilter('all');
+            setCollection('all');
+            setPlatformFilter('');
+            setGenreFilter('');
+            handleOpenGame(game);
+          }}
+          onSettingsChange={handleSettingsChange}
+        />
       )}
 
       {keyboardOpen && activeTextInput && (
@@ -683,6 +793,8 @@ export default function App() {
       {formState && (
         <GameFormModal
           initial={formState.game}
+          metadataPriority={settings.metadataPriority}
+          language={settings.language}
           t={t}
           onSave={handleSaveGame}
           onCancel={() => setFormState(null)}

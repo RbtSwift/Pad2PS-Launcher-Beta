@@ -9,6 +9,8 @@ contextBridge.exposeInMainWorld('pad2ps', {
   openExternal: (url) => ipcRenderer.invoke('app:open-external', url),
   scanLibrary: (folders) => ipcRenderer.invoke('library:scan', { folders }),
   searchCovers: (query, consoleSystem) => ipcRenderer.invoke('covers:search', { query, consoleSystem }),
+  searchMetadata: (query, priority, language) =>
+    ipcRenderer.invoke('metadata:search', { query, priority, language }),
   chooseFolder: () => ipcRenderer.invoke('dialog:choose-folder'),
   chooseImage: () => ipcRenderer.invoke('dialog:choose-image'),
   launchGame: (spec) => ipcRenderer.invoke('games:launch', spec),

@@ -1,5 +1,6 @@
-import { ArrowUpDown, Plus, RefreshCw, Search, SlidersHorizontal } from 'lucide-react';
-import type { LibrarySort, SourceFilter } from '@/core/library';
+import { ArrowUpDown, Command, Plus, RefreshCw, Search, SlidersHorizontal } from 'lucide-react';
+import type { LibrarySort, SmartCollection, SourceFilter } from '@/core/library';
+import type { LibraryView } from '@/core/models';
 import {
   SORT_ORDER,
   SOURCE_FILTER_ORDER,
@@ -14,8 +15,19 @@ interface LibraryToolbarProps {
   onSourceFilterChange: (value: SourceFilter) => void;
   sort: LibrarySort;
   onSortChange: (value: LibrarySort) => void;
+  collection: SmartCollection;
+  onCollectionChange: (value: SmartCollection) => void;
+  platform: string;
+  onPlatformChange: (value: string) => void;
+  platformOptions: string[];
+  genre: string;
+  onGenreChange: (value: string) => void;
+  genreOptions: string[];
+  view: LibraryView;
+  onViewChange: (value: LibraryView) => void;
   scanning: boolean;
   onAddGame: () => void;
+  onOpenCommandPalette: () => void;
   onScan: () => void;
   t: (key: string) => string;
 }
@@ -28,8 +40,19 @@ export function LibraryToolbar({
   onSourceFilterChange,
   sort,
   onSortChange,
+  collection,
+  onCollectionChange,
+  platform,
+  onPlatformChange,
+  platformOptions,
+  genre,
+  onGenreChange,
+  genreOptions,
+  view,
+  onViewChange,
   scanning,
   onAddGame,
+  onOpenCommandPalette,
   onScan,
   t,
 }: LibraryToolbarProps) {
@@ -45,6 +68,13 @@ export function LibraryToolbar({
 
   const nextSource = SOURCE_FILTER_ORDER[(SOURCE_FILTER_ORDER.indexOf(sourceFilter) + 1) % SOURCE_FILTER_ORDER.length];
   const nextSort = SORT_ORDER[(SORT_ORDER.indexOf(sort) + 1) % SORT_ORDER.length];
+  const collections: SmartCollection[] = ['all', 'favorites', 'recent', 'installed'];
+  const views: LibraryView[] = ['grid', 'list', 'focus'];
+  const nextCollection = collections[(collections.indexOf(collection) + 1) % collections.length];
+  const nextView = views[(views.indexOf(view) + 1) % views.length];
+  const nextPlatform = platformOptions[(platformOptions.indexOf(platform) + 1) % (platformOptions.length + 1)] ?? '';
+  const nextGenre = genreOptions[(genreOptions.indexOf(genre) + 1) % (genreOptions.length + 1)] ?? '';
+  const filterButton = `${secondaryButton} max-w-full`;
 
   return (
     <div className="flex flex-wrap items-center gap-2.5">
@@ -70,6 +100,54 @@ export function LibraryToolbar({
       <button
         type="button"
         data-spatial="true"
+        onClick={() => onCollectionChange(nextCollection)}
+        aria-label={`${t('library.collection')}: ${t(`collection.${collection}`)}`}
+        title={`${t('library.collection')}: ${t(`collection.${collection}`)}`}
+        className={filterButton}
+      >
+        <span>{t(`collection.${collection}`)}</span>
+      </button>
+
+      {platformOptions.length > 0 && (
+        <button
+          type="button"
+          data-spatial="true"
+          onClick={() => onPlatformChange(nextPlatform)}
+          aria-label={`${t('library.platform')}: ${platform || t('library.allPlatforms')}`}
+          title={`${t('library.platform')}: ${platform || t('library.allPlatforms')}`}
+          className={filterButton}
+        >
+          <span className="truncate">{platform || t('library.allPlatforms')}</span>
+        </button>
+      )}
+
+      {genreOptions.length > 0 && (
+        <button
+          type="button"
+          data-spatial="true"
+          onClick={() => onGenreChange(nextGenre)}
+          aria-label={`${t('library.genre')}: ${genre || t('library.allGenres')}`}
+          title={`${t('library.genre')}: ${genre || t('library.allGenres')}`}
+          className={filterButton}
+        >
+          <span className="truncate">{genre || t('library.allGenres')}</span>
+        </button>
+      )}
+
+      <button
+        type="button"
+        data-spatial="true"
+        onClick={() => onViewChange(nextView)}
+        aria-label={`${t('library.view')}: ${t(`view.${view}`)}`}
+        title={`${t('library.view')}: ${t(`view.${view}`)}`}
+        className={filterButton}
+      >
+        <span>{t(`view.${view}`)}</span>
+      </button>
+
+      <button
+        type="button"
+        data-spatial="true"
         onClick={() => onSourceFilterChange(nextSource)}
         aria-label={`${t('library.sourceFilter')}: ${t(SOURCE_LABEL_KEYS[sourceFilter])}`}
         title={`${t('library.sourceFilter')}: ${t(SOURCE_LABEL_KEYS[sourceFilter])}`}
@@ -89,6 +167,19 @@ export function LibraryToolbar({
       >
         <ArrowUpDown size={14} />
         <span>{t(`sort.${sort}`)}</span>
+      </button>
+
+      <button
+        type="button"
+        data-spatial="true"
+        onClick={onOpenCommandPalette}
+        aria-label={t('palette.title')}
+        title={`${t('palette.title')} · Ctrl+K`}
+        className={secondaryButton}
+      >
+        <Command size={14} />
+        <span>{t('palette.title')}</span>
+        <kbd className="hidden text-[9px] opacity-60 sm:inline">Ctrl K</kbd>
       </button>
 
       <button

@@ -10,6 +10,7 @@ import type {
   GameSourceId,
   Language,
   LauncherMode,
+  MetadataSourceId,
   Platform,
   ScreensaverStyle,
   StartRoute,
@@ -56,6 +57,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   screensaverEnabled: false,
   screensaverStyle: 'minimal',
   screensaverMinutes: 5,
+  metadataPriority: ['steam', 'steamgriddb'],
   controllerLayout: 'auto',
   buttonMap: { ...DEFAULT_BUTTON_MAP },
 };
@@ -101,6 +103,21 @@ function isBigPictureLayout(value: unknown): value is BigPictureLayout {
 
 function isScreensaverStyle(value: unknown): value is ScreensaverStyle {
   return value === 'minimal' || value === 'slideshow';
+}
+
+function normalizeMetadataPriority(value: unknown): MetadataSourceId[] {
+  const allowed: MetadataSourceId[] = ['steam', 'steamgriddb'];
+  if (!Array.isArray(value)) return [...DEFAULT_SETTINGS.metadataPriority];
+  const priority: MetadataSourceId[] = [];
+  for (const item of value) {
+    if (typeof item === 'string' && allowed.some((source) => source === item) && !priority.includes(item as MetadataSourceId)) {
+      priority.push(item as MetadataSourceId);
+    }
+  }
+  for (const source of allowed) {
+    if (!priority.includes(source)) priority.push(source);
+  }
+  return priority;
 }
 
 export function isHexColor(value: unknown): value is string {
@@ -163,6 +180,7 @@ export function normalizeSettings(candidate: unknown): AppSettings {
   if ([1, 3, 5, 10, 15, 30].includes(Number(raw.screensaverMinutes))) {
     settings.screensaverMinutes = Number(raw.screensaverMinutes);
   }
+  settings.metadataPriority = normalizeMetadataPriority(raw.metadataPriority);
   if (isControllerLayout(raw.controllerLayout)) {
     settings.controllerLayout = raw.controllerLayout;
   }
@@ -325,6 +343,10 @@ export function normalizeGame(candidate: unknown, origin?: NormalizeOrigin): Gam
         ? raw.installPath.trim()
         : undefined,
     sample: Boolean(raw.sample),
+    removedAt:
+      typeof raw.removedAt === 'string' && raw.removedAt.trim()
+        ? raw.removedAt.trim()
+        : undefined,
   };
 }
 

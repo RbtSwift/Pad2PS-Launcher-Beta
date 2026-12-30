@@ -5,6 +5,8 @@ export type StartRoute = 'library' | 'favorites';
 export type RouteId = StartRoute | 'settings';
 
 export type Language = 'pt-BR' | 'en-US';
+export type MetadataSourceId = 'steam' | 'steamgriddb';
+export type LibraryView = 'grid' | 'list' | 'focus';
 
 export type Platform =
   | 'Steam'
@@ -96,6 +98,8 @@ export interface Game {
   installPath?: string;
   /** Jogo de demonstração da biblioteca inicial. */
   sample?: boolean;
+  /** Data em que o jogo foi ocultado da biblioteca, sem apagar seus dados. */
+  removedAt?: string;
 }
 
 /** Jogo vindo do scanner do Electron, antes de virar uma entrada completa. */
@@ -120,6 +124,25 @@ export interface CoverResult {
 
 export interface CoverSearchResponse {
   results: CoverResult[];
+  missingKey: boolean;
+  errors: string[];
+}
+
+export interface GameMetadataResult {
+  id: string;
+  title: string;
+  source: MetadataSourceId;
+  platform?: Platform;
+  platformLabel?: string;
+  genre?: string;
+  releaseYear?: number;
+  description?: string;
+  coverUrl?: string;
+  steamAppId?: number;
+}
+
+export interface MetadataSearchResponse {
+  results: GameMetadataResult[];
   missingKey: boolean;
   errors: string[];
 }
@@ -169,6 +192,7 @@ export interface AppSettings {
   screensaverEnabled: boolean;
   screensaverStyle: ScreensaverStyle;
   screensaverMinutes: number;
+  metadataPriority: MetadataSourceId[];
   controllerLayout: ControllerLayout;
   buttonMap: ControllerButtonMap;
 }

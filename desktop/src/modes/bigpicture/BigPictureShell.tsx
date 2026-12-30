@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Heart, LayoutGrid, Play, Plus, RefreshCw, Settings as SettingsIcon, Star } from 'lucide-react';
 import type { Game, RouteId } from '@/core/models';
 import { controllerLabels } from '@/core/controller';
@@ -8,6 +8,8 @@ import { Logo } from '@/ui/Logo';
 import { ModeToggle } from '@/ui/ModeToggle';
 import { SettingsScreen } from '@/features/settings/SettingsScreen';
 import { LibraryToolbar } from '@/features/library/LibraryToolbar';
+import { FocusCollection } from '@/features/library/FocusCollection';
+import { VirtualizedCollection, VirtualizedHorizontalList } from '@/features/library/VirtualizedCollection';
 import type { ShellProps } from '@/modes/types';
 
 function safeBackdrop(value: string): string {
@@ -32,6 +34,16 @@ export function BigPictureShell({
   onSourceFilterChange,
   sort,
   onSortChange,
+  collection,
+  onCollectionChange,
+  platformFilter,
+  onPlatformFilterChange,
+  platformOptions,
+  genreFilter,
+  onGenreFilterChange,
+  genreOptions,
+  view,
+  onViewChange,
   scanning,
   onScan,
   onScanAsync,
@@ -46,11 +58,18 @@ export function BigPictureShell({
   folders,
   onFoldersChange,
   onImportPad2ps,
+  removedGames,
+  onRestoreGame,
+  onOpenCommandPalette,
   screensaverActive,
   onScreensaverWake,
 }: ShellProps) {
   const heroGame = selectedGame;
-  const hasFilters = query.trim().length > 0 || sourceFilter !== 'all';
+  const hasFilters =
+    query.trim().length > 0 ||
+    sourceFilter !== 'all' ||
+    collection !== 'all' ||
+    Boolean(platformFilter || genreFilter);
   const [slideIndex, setSlideIndex] = useState(0);
   const layout = settings.bpLayout;
   const backdrop = safeBackdrop(settings.bpBackdrop);
@@ -236,13 +255,17 @@ export function BigPictureShell({
     </div>
   );
 
-  const platformShelves = Array.from(
-    games.reduce((shelves, game) => {
-      const shelf = shelves.get(game.platformLabel) ?? [];
-      shelf.push(game);
-      shelves.set(game.platformLabel, shelf);
-      return shelves;
-    }, new Map<string, Game[]>()),
+  const platformShelves = useMemo(
+    () =>
+      Array.from(
+        games.reduce((shelves, game) => {
+          const shelf = shelves.get(game.platformLabel) ?? [];
+          shelf.push(game);
+          shelves.set(game.platformLabel, shelf);
+          return shelves;
+        }, new Map<string, Game[]>()),
+      ),
+    [games],
   );
 
   return (
@@ -340,6 +363,8 @@ export function BigPictureShell({
             onFoldersChange={onFoldersChange}
             onScan={onScanAsync}
             onImportPad2ps={onImportPad2ps}
+            removedGames={removedGames}
+            onRestoreGame={onRestoreGame}
           />
         </main>
       ) : (
@@ -353,6 +378,17 @@ export function BigPictureShell({
               onSourceFilterChange={onSourceFilterChange}
               sort={sort}
               onSortChange={onSortChange}
+              collection={collection}
+              onCollectionChange={onCollectionChange}
+              platform={platformFilter}
+              onPlatformChange={onPlatformFilterChange}
+              platformOptions={platformOptions}
+              genre={genreFilter}
+              onGenreChange={onGenreFilterChange}
+              genreOptions={genreOptions}
+              view={view}
+              onViewChange={onViewChange}
+              onOpenCommandPalette={onOpenCommandPalette}
               scanning={scanning}
               onAddGame={onAddGame}
               onScan={onScan}
@@ -367,30 +403,23 @@ export function BigPictureShell({
           >
             {games.length === 0 ? (
               renderEmptyLibrary()
-            ) : layout === 'cinema' ? (
-              heroGame ? renderFeatured() : null
-            ) : layout === 'dock' ? (
-              heroGame ? renderFeatured(true) : null
-            ) : layout === 'shelves' ? (
-              <div className="thin-scrollbar mx-auto flex h-full w-full max-w-[1500px] flex-col gap-6 overflow-y-auto px-8 py-6 lg:px-12">
-                {platformShelves.map(([platform, shelfGames]) => (
-                  <section key={platform}>
-                    <h2 className="font-display mb-3 text-xl font-bold text-white">
-                      {platform}
-                    </h2>
-                    <div className="no-scrollbar flex gap-4 overflow-x-auto px-1 pb-4 pt-1">
-                      {shelfGames.map((game) => renderCard(game, 'bp-card bp-shelf-card'))}
-                    </div>
-                  </section>
-                ))}
-              </div>
-            ) : layout === 'tiles' ? (
-              <div className="thin-scrollbar mx-auto grid h-full w-full max-w-[1500px] grid-cols-1 content-start gap-5 overflow-y-auto px-8 py-6 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 lg:px-12">
-                {games.map((game) => renderCard(game, 'bp-tile rounded-2xl border border-white/10 bg-white/5 p-2 text-left'))}
-              </div>
-            ) : (
-              <div className="thin-scrollbar mx-auto flex h-full w-full max-w-[1500px] flex-col gap-2 overflow-y-auto px-8 py-5 lg:px-12">
-                {games.map((game) => {
+            ) : view === 'focus' ? (
+              <FocusCollection
+                games={games}
+                selectedGame={heroGame}
+                variant="bigpicture"
+                t={t}
+                onSelectGame={onSelectGame}
+                onOpenGame={onOpenGame}
+              />
+            ) : view === 'list' ? (
+              <VirtualizedCollection
+                items={games}
+                variant="bigpicture"
+                view="list"
+                coverSize={settings.coverSize}
+                label={t('view.list')}
+                renderItem={(game) => {
                   const selected = game.id === heroGame?.id;
                   return (
                     <button
@@ -403,7 +432,80 @@ export function BigPictureShell({
                         onOpenGame(game);
                       }}
                       onFocus={() => onSelectGame(game.id)}
-                      className={`flex w-full items-center gap-4 rounded-2xl border p-2 text-left ${
+                      className={`flex h-full w-full items-center gap-4 rounded-2xl border p-2 text-left ${
+                        selected ? 'border-[var(--accent)] bg-white/10' : 'border-white/10 bg-white/5'
+                      }`}
+                    >
+                      <GameArt
+                        game={game}
+                        variant="wide"
+                        showTitle={false}
+                        className="h-full w-32 shrink-0 rounded-xl sm:w-44"
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="font-display block truncate text-lg font-bold">{game.title}</span>
+                        <span className="mt-1 block truncate text-sm text-white/55">
+                          {game.platformLabel}{game.genre ? ` · ${game.genre}` : ''}
+                        </span>
+                      </span>
+                      {game.favorite && <Heart size={18} fill="currentColor" className="mr-3 text-white/75" />}
+                    </button>
+                  );
+                }}
+              />
+            ) : layout === 'cinema' ? (
+              heroGame ? renderFeatured() : null
+            ) : layout === 'dock' ? (
+              heroGame ? renderFeatured(true) : null
+            ) : layout === 'shelves' ? (
+              <div className="thin-scrollbar mx-auto flex h-full w-full max-w-[1500px] flex-col gap-6 overflow-y-auto px-8 py-6 lg:px-12">
+                {platformShelves.map(([platform, shelfGames]) => (
+                  <section key={platform}>
+                    <h2 className="font-display mb-3 text-xl font-bold text-white">
+                      {platform}
+                    </h2>
+                    <VirtualizedHorizontalList
+                      items={shelfGames}
+                      itemSize={276}
+                      label={platform}
+                      className="h-[270px] px-1 pb-4 pt-1"
+                      renderItem={(game) => renderCard(game, 'bp-card bp-shelf-card')}
+                    />
+                  </section>
+                ))}
+              </div>
+            ) : layout === 'tiles' ? (
+              <VirtualizedCollection
+                items={games}
+                variant="bigpicture"
+                view="grid"
+                coverSize={settings.coverSize}
+                label={t('view.grid')}
+                renderItem={(game) =>
+                  renderCard(game, 'bp-tile h-full w-full rounded-2xl border border-white/10 bg-white/5 p-2 text-left')
+                }
+              />
+            ) : (
+              <VirtualizedCollection
+                items={games}
+                variant="bigpicture"
+                view="list"
+                coverSize={settings.coverSize}
+                label={t('view.list')}
+                renderItem={(game) => {
+                  const selected = game.id === heroGame?.id;
+                  return (
+                    <button
+                      key={game.id}
+                      type="button"
+                      data-spatial="true"
+                      data-spatial-default={selected ? 'true' : undefined}
+                      onClick={() => {
+                        onSelectGame(game.id);
+                        onOpenGame(game);
+                      }}
+                      onFocus={() => onSelectGame(game.id)}
+                      className={`flex h-full w-full items-center gap-4 rounded-2xl border p-2 text-left ${
                         selected
                           ? 'border-[var(--accent)] bg-white/10'
                           : 'border-white/10 bg-white/5'
@@ -419,20 +521,20 @@ export function BigPictureShell({
                       {game.favorite && <Heart size={18} fill="currentColor" className="mr-3 text-white/75" />}
                     </button>
                   );
-                })}
-              </div>
+                }}
+              />
             )}
           </main>
 
           <footer className="relative z-20 px-8 pb-5 lg:px-12">
-            {(layout === 'cinema' || layout === 'dock') && games.length > 0 && (
-              <div
-                className={`no-scrollbar flex gap-4 overflow-x-auto px-1 pb-4 pt-1 sm:gap-5 ${
-                  layout === 'dock' ? 'justify-center' : ''
-                }`}
-              >
-                {games.map((game) => renderCard(game))}
-              </div>
+            {view === 'grid' && (layout === 'cinema' || layout === 'dock') && games.length > 0 && (
+              <VirtualizedHorizontalList
+                items={games}
+                itemSize={settings.coverSize === 'large' ? 256 : settings.coverSize === 'small' ? 192 : 224}
+                label={t('view.grid')}
+                className={`h-[230px] px-1 pb-4 pt-1 ${layout === 'dock' ? 'justify-center' : ''}`}
+                renderItem={(game) => renderCard(game)}
+              />
             )}
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3 text-xs text-white/50">
               {settings.showBpHints ? <span>{hint}</span> : <span />}

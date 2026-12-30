@@ -7,6 +7,8 @@ import type {
   GameExitEvent,
   LaunchResult,
   LaunchSpec,
+  MetadataSearchResponse,
+  MetadataSourceId,
   ScanResult,
 } from '@/core/models';
 
@@ -21,6 +23,11 @@ declare global {
       openExternal: (url: string) => Promise<{ ok: boolean }>;
       scanLibrary: (folders: string[]) => Promise<ScanResult>;
       searchCovers: (query: string, consoleSystem?: string) => Promise<CoverSearchResponse>;
+      searchMetadata: (
+        query: string,
+        priority: MetadataSourceId[],
+        language: string,
+      ) => Promise<MetadataSearchResponse>;
       chooseFolder: () => Promise<{ path: string }>;
       chooseImage: () => Promise<{ dataUrl: string; error?: string }>;
       launchGame: (spec: LaunchSpec) => Promise<LaunchResult>;

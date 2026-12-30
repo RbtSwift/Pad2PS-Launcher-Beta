@@ -2,6 +2,7 @@ import type { Game, GameSource, GameSourceId, Platform, ScannedGame } from '@/co
 
 export type LibrarySort = 'title' | 'recent' | 'hours' | 'added';
 export type SourceFilter = 'all' | GameSourceId;
+export type SmartCollection = 'all' | 'favorites' | 'recent' | 'installed';
 
 const ACCENTS: Array<[string, string]> = [
   ['#FF2E93', '#6C2BFF'],
@@ -222,6 +223,9 @@ export interface LibraryQuery {
   search: string;
   source: SourceFilter;
   favoritesOnly: boolean;
+  collection: SmartCollection;
+  platform: string;
+  genre: string;
   sort: LibrarySort;
   language: string;
 }
@@ -229,7 +233,12 @@ export interface LibraryQuery {
 export function filterAndSortGames(games: Game[], query: LibraryQuery): Game[] {
   const search = normalizeTitle(query.search);
   const filtered = games.filter((game) => {
-    if (query.favoritesOnly && !game.favorite) return false;
+    if (game.removedAt) return false;
+    if ((query.favoritesOnly || query.collection === 'favorites') && !game.favorite) return false;
+    if (query.collection === 'recent' && !game.lastPlayed) return false;
+    if (query.collection === 'installed' && !game.installPath) return false;
+    if (query.platform && game.platformLabel !== query.platform) return false;
+    if (query.genre && game.genre !== query.genre) return false;
     if (query.source !== 'all') {
       const platformMatch =
         query.source === 'steam'
@@ -256,7 +265,7 @@ export function filterAndSortGames(games: Game[], query: LibraryQuery): Game[] {
 
   const sorted = [...filtered];
   sorted.sort((a, b) => {
-    if (query.sort === 'recent') {
+    if (query.collection === 'recent' || query.sort === 'recent') {
       const timeA = a.lastPlayed ? Date.parse(a.lastPlayed) : 0;
       const timeB = b.lastPlayed ? Date.parse(b.lastPlayed) : 0;
       if (timeA !== timeB) return timeB - timeA;

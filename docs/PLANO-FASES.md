@@ -159,7 +159,7 @@ Entregue em 30/12/2026:
 - Página do jogo com capa, informações, tempo jogado, último acesso, sessões, histórico de origens, comando, favoritar, editar, trocar capa, remover com confirmação e jogar.
 - Adicionar e editar jogo com plataforma, gênero, ano, descrição, comando, argumentos, pasta de trabalho, URL de lançamento e capa.
 - Lançamento pelo Electron com detecção de fechamento e registro de sessão para processos diretos; aberturas por protocolo (Steam, Heroic, Lutris) registram o último acesso e avisam que o tempo não é contado. Botão para encerrar o jogo em execução.
-- Configurações > Biblioteca: abas Pastas (pastas manuais) e Scanner (escanear e importar do Pad2PS 1.x) funcionais. Metadata e Removidos ficam para a Fase 4.
+- Configurações > Biblioteca: abas Pastas (pastas manuais) e Scanner (escanear e importar do Pad2PS 1.x) funcionais. Metadata e Removidos foram finalizados na Fase 4.
 
 ### Fase 3 — Big Picture completo
 
@@ -197,6 +197,15 @@ Escopo:
 - Tela de adicionar jogo com busca e pré-visualização de metadata.
 
 Pronto quando: biblioteca com mais de 500 jogos continua rápida e as coleções funcionam.
+
+Entregue em 30/12/2026:
+
+- Visualizações Grade, Lista e Foco com seleção navegável nos modos Desktop e Big Picture.
+- Coleções de Favoritos, Recentes e Instalados, além de filtros dinâmicos por plataforma e gênero.
+- Remoção reversível: jogos ocultos permanecem no armazenamento local e podem ser restaurados em Configurações > Biblioteca > Removidos.
+- Prioridade ajustável entre metadata pública da Steam Store e SteamGridDB; busca e prévia de resultados no formulário de adição. SteamGridDB continua opcional e requer `STEAMGRIDDB_API_KEY`.
+- Paleta de comandos `Ctrl+K` para encontrar jogos, trocar de tela e aplicar valores de configurações.
+- Virtualização por janela e overscan nas grades/listas e nas faixas horizontais do Big Picture, evitando montar toda a biblioteca na interface.
 
 ### Fase 5 — Sessões, estatísticas e Retrospectiva
 
@@ -269,7 +278,7 @@ Fase 8  Extras e empacotamento
 | 1 — Configurações | Concluída (30/12/2026) |
 | 2 — Núcleo da biblioteca | Concluída (30/12/2026) |
 | 3 — Big Picture completo | Concluída (30/12/2026) |
-| 4 — Biblioteca avançada | Não iniciada |
+| 4 — Biblioteca avançada | Concluída (30/12/2026) |
 | 5 — Sessões e estatísticas | Não iniciada |
 | 6 — Conquistas e RetroAchievements | Não iniciada |
 | 7 — Emuladores e importação | Não iniciada |
