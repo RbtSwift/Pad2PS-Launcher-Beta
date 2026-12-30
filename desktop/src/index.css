@@ -165,7 +165,8 @@ button {
 
 /* ---- Modo Big Picture ---- */
 
-.bp-root [data-spatial] {
+.bp-root [data-spatial],
+.bp-root [data-spatial-keyboard] {
   transition:
     transform 180ms ease,
     box-shadow 180ms ease,
@@ -173,7 +174,8 @@ button {
     background-color 180ms ease;
 }
 
-.bp-root [data-spatial]:focus {
+.bp-root [data-spatial]:focus,
+.bp-root [data-spatial-keyboard]:focus {
   outline: 3px solid var(--accent);
   outline-offset: 4px;
   box-shadow: 0 0 0 8px rgba(var(--accent-rgb), 0.16), 0 24px 60px rgba(0, 0, 0, 0.5);
@@ -341,47 +343,51 @@ button {
 /* Cartões do Big Picture */
 
 .bp-card {
-  width: 8rem;
+  width: 11rem;
 }
 
 @media (min-width: 640px) {
   .bp-card {
-    width: 9rem;
+    width: 12rem;
   }
 }
 
 @media (min-width: 1280px) {
   .bp-card {
-    width: 10rem;
+    width: 13rem;
   }
 }
 
+.bp-shelf-card {
+  width: 15rem;
+}
+
 :root[data-cover-size="small"] .bp-card {
-  width: 7rem;
+  width: 9rem;
 }
 
 @media (min-width: 1280px) {
   :root[data-cover-size="small"] .bp-card {
-    width: 8rem;
+    width: 10rem;
   }
 }
 
 :root[data-cover-size="large"] .bp-card {
-  width: 9.5rem;
+  width: 13rem;
 }
 
 @media (min-width: 1280px) {
   :root[data-cover-size="large"] .bp-card {
-    width: 11.5rem;
+    width: 15rem;
   }
 }
 
 :root[data-density="compact"] .bp-card {
-  width: 7rem;
+  width: 9.5rem;
 }
 
 @media (min-width: 1280px) {
   :root[data-density="compact"] .bp-card {
-    width: 8.5rem;
+    width: 11rem;
   }
 }

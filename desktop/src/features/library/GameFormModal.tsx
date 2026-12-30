@@ -148,6 +148,8 @@ export function GameFormModal({ initial, t, onSave, onCancel }: GameFormModalPro
             </label>
             <input
               id="game-title"
+              data-spatial-form="true"
+              data-bp-text-input="true"
               type="text"
               value={title}
               onChange={(event) => setTitle(event.target.value)}
@@ -163,6 +165,7 @@ export function GameFormModal({ initial, t, onSave, onCancel }: GameFormModalPro
             </label>
             <select
               id="game-platform"
+              data-spatial-form="true"
               value={platform}
               onChange={(event) => setPlatform(event.target.value as Platform)}
               className={inputClass}
@@ -182,6 +185,8 @@ export function GameFormModal({ initial, t, onSave, onCancel }: GameFormModalPro
               </label>
               <input
                 id="game-genre"
+                data-spatial-form="true"
+                data-bp-text-input="true"
                 type="text"
                 value={genre}
                 onChange={(event) => setGenre(event.target.value)}
@@ -194,6 +199,8 @@ export function GameFormModal({ initial, t, onSave, onCancel }: GameFormModalPro
               </label>
               <input
                 id="game-year"
+                data-spatial-form="true"
+                data-bp-text-input="true"
                 type="number"
                 min={1950}
                 max={2100}
@@ -210,6 +217,8 @@ export function GameFormModal({ initial, t, onSave, onCancel }: GameFormModalPro
             </label>
             <textarea
               id="game-description"
+              data-spatial-form="true"
+              data-bp-text-input="true"
               value={description}
               onChange={(event) => setDescription(event.target.value)}
               rows={2}
@@ -223,6 +232,8 @@ export function GameFormModal({ initial, t, onSave, onCancel }: GameFormModalPro
             </label>
             <input
               id="game-command"
+              data-spatial-form="true"
+              data-bp-text-input="true"
               type="text"
               value={command}
               onChange={(event) => setCommand(event.target.value)}
@@ -237,6 +248,8 @@ export function GameFormModal({ initial, t, onSave, onCancel }: GameFormModalPro
             </label>
             <input
               id="game-args"
+              data-spatial-form="true"
+              data-bp-text-input="true"
               type="text"
               value={args}
               onChange={(event) => setArgs(event.target.value)}
@@ -251,6 +264,8 @@ export function GameFormModal({ initial, t, onSave, onCancel }: GameFormModalPro
             </label>
             <input
               id="game-workdir"
+              data-spatial-form="true"
+              data-bp-text-input="true"
               type="text"
               value={workingDir}
               onChange={(event) => setWorkingDir(event.target.value)}
@@ -264,6 +279,8 @@ export function GameFormModal({ initial, t, onSave, onCancel }: GameFormModalPro
             </label>
             <input
               id="game-launchurl"
+              data-spatial-form="true"
+              data-bp-text-input="true"
               type="text"
               value={launchUrl}
               onChange={(event) => setLaunchUrl(event.target.value)}

@@ -163,17 +163,26 @@ Entregue em 30/12/2026:
 
 ### Fase 3 — Big Picture completo
 
-Escopo (em partes pequenas):
+Escopo:
 
-- Layout de início: Cinema e Shelves primeiro; depois Tiles, Compact, Dock e os demais.
-- Foco espacial estável com controle (analógico e D-pad) e teclado.
-- Capas largas sem corte, arte de fundo e transições suaves.
+- Layouts Cinema, Estantes, Blocos, Compacto e Dock.
+- Foco espacial estável que se recupera de mudanças de layout e filtros.
+- Capas em proporção widescreen sem corte e arte de fundo configurável por URL.
 - Sons de navegação e opção de desligar.
-- Tela do jogo no Big Picture com botão Jogar em destaque.
-- Proteção de tela por inatividade (minimalista e slideshow).
+- Tela do jogo com botão Jogar em destaque.
+- Proteção de tela por inatividade: modo minimalista ou slideshow da biblioteca, com despertar pelo teclado, controle ou mouse.
+- Teclado na tela para edição e busca por controle.
 - Botão Guide abre/fecha o Big Picture.
 
 Pronto quando: dá para usar o app inteiro só com o controle, sem mouse.
+
+Entregue em 30/12/2026:
+
+- Cinco layouts selecionáveis nas configurações do Big Picture, com navegação por controle e teclado.
+- Capas widescreen preservando a imagem, fundo configurável, foco restaurado quando o item atual sai da tela e teclado na tela para campos de texto.
+- Proteção de tela configurável por estilo e inatividade; qualquer entrada acorda sem acionar também o controle focado.
+- As opções `bpLayout`, `bpBackdrop`, `screensaverEnabled`, `screensaverStyle` e `screensaverMinutes` são persistidas junto às demais preferências.
+- A mesma biblioteca e configurações continuam compartilhadas entre Desktop e Big Picture; a versão Pad2PS 1.x não é alterada.
 
 ### Fase 4 — Biblioteca avançada
 
@@ -259,7 +268,7 @@ Fase 8  Extras e empacotamento
 | 0 — Fundação e dois modos | Concluída (30/12/2026) |
 | 1 — Configurações | Concluída (30/12/2026) |
 | 2 — Núcleo da biblioteca | Concluída (30/12/2026) |
-| 3 — Big Picture completo | Não iniciada |
+| 3 — Big Picture completo | Concluída (30/12/2026) |
 | 4 — Biblioteca avançada | Não iniciada |
 | 5 — Sessões e estatísticas | Não iniciada |
 | 6 — Conquistas e RetroAchievements | Não iniciada |

@@ -27,6 +27,7 @@ import type { ImportSummary, ScanSummary } from '@/modes/types';
 import { GamePage } from '@/features/library/GamePage';
 import { GameFormModal } from '@/features/library/GameFormModal';
 import { LaunchOverlay, type LaunchState } from '@/features/library/LaunchOverlay';
+import { BigPictureKeyboard } from '@/ui/BigPictureKeyboard';
 import { ToastStack } from '@/ui/ToastStack';
 
 function hexToRgbString(hex: string): string {
@@ -65,10 +66,34 @@ export default function App() {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [launch, setLaunch] = useState<LaunchState | null>(null);
   const [stopping, setStopping] = useState(false);
+  const [activeTextInput, setActiveTextInput] = useState<
+    HTMLInputElement | HTMLTextAreaElement | null
+  >(null);
+  const activeTextInputRef = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
+  const [screensaverActive, setScreensaverActive] = useState(false);
+  const screensaverActiveRef = useRef(false);
+  const lastInputAtRef = useRef(Date.now());
 
   const gamesRef = useRef(games);
   gamesRef.current = games;
   const toastCounter = useRef(0);
+
+  const closeBigPictureKeyboard = useCallback(() => {
+    activeTextInputRef.current?.removeAttribute('data-bp-text-active');
+    activeTextInputRef.current = null;
+    setActiveTextInput(null);
+  }, []);
+
+  const handleUserActivity = useCallback(() => {
+    lastInputAtRef.current = Date.now();
+    if (screensaverActiveRef.current) {
+      screensaverActiveRef.current = false;
+      setScreensaverActive(false);
+      closeBigPictureKeyboard();
+      return true;
+    }
+    return false;
+  }, [closeBigPictureKeyboard]);
 
   const t = useCallback(
     (key: MessageKey) => translate(settings.language, key),
@@ -138,13 +163,89 @@ export default function App() {
     saveLibrary({ folders, games });
   }, [folders, games]);
 
+  useEffect(() => {
+    const onFocusIn = (event: FocusEvent) => {
+      const target = event.target;
+      if (
+        target instanceof HTMLInputElement &&
+        ['text', 'search', 'url', 'number', 'email', 'tel', 'password'].includes(target.type)
+      ) {
+        if (activeTextInputRef.current !== target) {
+          activeTextInputRef.current?.removeAttribute('data-bp-text-active');
+          target.setAttribute('data-bp-text-active', 'true');
+          activeTextInputRef.current = target;
+          setActiveTextInput(target);
+        }
+        return;
+      }
+      if (target instanceof HTMLTextAreaElement) {
+        if (activeTextInputRef.current !== target) {
+          activeTextInputRef.current?.removeAttribute('data-bp-text-active');
+          target.setAttribute('data-bp-text-active', 'true');
+          activeTextInputRef.current = target;
+          setActiveTextInput(target);
+        }
+        return;
+      }
+      if (target instanceof HTMLElement && target.closest('[data-bigpicture-keyboard="true"]')) {
+        return;
+      }
+      closeBigPictureKeyboard();
+    };
+    document.addEventListener('focusin', onFocusIn);
+    return () => document.removeEventListener('focusin', onFocusIn);
+  }, [closeBigPictureKeyboard]);
+
+  useEffect(() => {
+    const onPointerActivity = () => {
+      handleUserActivity();
+    };
+    window.addEventListener('pointermove', onPointerActivity);
+    window.addEventListener('pointerdown', onPointerActivity);
+    window.addEventListener('wheel', onPointerActivity);
+    window.addEventListener('touchstart', onPointerActivity);
+    return () => {
+      window.removeEventListener('pointermove', onPointerActivity);
+      window.removeEventListener('pointerdown', onPointerActivity);
+      window.removeEventListener('wheel', onPointerActivity);
+      window.removeEventListener('touchstart', onPointerActivity);
+    };
+  }, [handleUserActivity]);
+
+  useEffect(() => {
+    if (settings.mode !== 'bigpicture' || !settings.screensaverEnabled) {
+      screensaverActiveRef.current = false;
+      setScreensaverActive(false);
+      return;
+    }
+
+    lastInputAtRef.current = Date.now();
+    const timer = window.setInterval(() => {
+      if (
+        !screensaverActiveRef.current &&
+        Date.now() - lastInputAtRef.current >= settings.screensaverMinutes * 60_000
+      ) {
+        screensaverActiveRef.current = true;
+        setScreensaverActive(true);
+        closeBigPictureKeyboard();
+      }
+    }, 500);
+    return () => window.clearInterval(timer);
+  }, [
+    closeBigPictureKeyboard,
+    settings.mode,
+    settings.screensaverEnabled,
+    settings.screensaverMinutes,
+  ]);
+
   const toggleMode = useCallback(() => {
     soundEngine.play('toggle');
     setSettings((previous) => ({
       ...previous,
       mode: previous.mode === 'desktop' ? 'bigpicture' : 'desktop',
     }));
-  }, []);
+    if (settings.mode === 'bigpicture') closeBigPictureKeyboard();
+  }, [closeBigPictureKeyboard, settings.mode]);
 
   const toggleLanguage = useCallback(() => {
     setSettings((previous) => ({
@@ -212,6 +313,7 @@ export default function App() {
 
   const handleSaveGame = useCallback(
     (next: Game, isNew: boolean) => {
+      closeBigPictureKeyboard();
       if (isNew) {
         setGames((previous) => [next, ...previous]);
       } else {
@@ -221,7 +323,7 @@ export default function App() {
       setFormState(null);
       pushToast(tRef.current(isNew ? 'game.added' : 'game.saved'), 'success');
     },
-    [pushToast, updateGame],
+    [closeBigPictureKeyboard, pushToast, updateGame],
   );
 
   const handleRemoveGame = useCallback(
@@ -441,12 +543,13 @@ export default function App() {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.ctrlKey && event.shiftKey && event.key.toLowerCase() === 'b') {
         event.preventDefault();
+        if (handleUserActivity()) return;
         toggleMode();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [toggleMode]);
+  }, [handleUserActivity, toggleMode]);
 
   // Tela cheia no Big Picture (Electron e navegador como fallback).
   useEffect(() => {
@@ -467,15 +570,11 @@ export default function App() {
     }
   }, [settings.mode, settings.autoFullscreen]);
 
-  const scopeSelector = formState
-    ? '[data-spatial-form]'
-    : launch?.visible
-      ? '[data-spatial-launch]'
-      : previewGame
-        ? '[data-spatial-modal]'
-        : '[data-spatial]';
-
   const handleBack = useCallback(() => {
+    if (settings.mode === 'bigpicture' && activeTextInputRef.current) {
+      closeBigPictureKeyboard();
+      return;
+    }
     if (formState) {
       setFormState(null);
       return;
@@ -485,18 +584,40 @@ export default function App() {
       return;
     }
     if (previewGameId) closePreview();
-  }, [closePreview, formState, handleHideLaunch, launch, previewGameId]);
+  }, [
+    closeBigPictureKeyboard,
+    closePreview,
+    formState,
+    handleHideLaunch,
+    launch,
+    previewGameId,
+    settings.mode,
+  ]);
+
+  const isBigPicture = settings.mode === 'bigpicture';
+  const keyboardOpen = Boolean(
+    isBigPicture && !screensaverActive && activeTextInput?.isConnected,
+  );
+  const keyboardScope = '[data-bp-text-active="true"], [data-spatial-keyboard="true"]';
+  const scopeSelector = keyboardOpen
+    ? keyboardScope
+    : formState
+      ? '[data-spatial-form]'
+      : launch?.visible
+        ? '[data-spatial-launch]'
+        : previewGame
+          ? '[data-spatial-modal]'
+          : '[data-spatial]';
 
   // Navegação por controle (sempre) e teclado/setas (Big Picture).
   useSpatialNavigation({
-    keyboard: settings.mode === 'bigpicture',
+    keyboard: isBigPicture,
     scopeSelector,
     buttonMap: settings.buttonMap,
     onBack: handleBack,
     onGuide: toggleMode,
+    onActivity: handleUserActivity,
   });
-
-  const isBigPicture = settings.mode === 'bigpicture';
 
   const sharedProps = {
     games: filteredGames,
@@ -525,6 +646,8 @@ export default function App() {
     onFoldersChange: handleFoldersChange,
     onImportPad2ps: importPad2ps,
     onScanAsync: runScan,
+    screensaverActive,
+    onScreensaverWake: handleUserActivity,
   };
 
   return (
@@ -533,6 +656,14 @@ export default function App() {
         <BigPictureShell {...sharedProps} />
       ) : (
         <DesktopShell {...sharedProps} onToggleLanguage={toggleLanguage} />
+      )}
+
+      {keyboardOpen && activeTextInput && (
+        <BigPictureKeyboard
+          activeInput={activeTextInput}
+          t={t}
+          onClose={closeBigPictureKeyboard}
+        />
       )}
 
       {previewGame && (

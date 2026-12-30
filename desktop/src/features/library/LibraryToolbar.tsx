@@ -57,6 +57,8 @@ export function LibraryToolbar({
         />
         <input
           type="search"
+          data-spatial="true"
+          data-bp-text-input="true"
           value={query}
           onChange={(event) => onQueryChange(event.target.value)}
           placeholder={t('library.search')}

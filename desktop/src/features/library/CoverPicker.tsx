@@ -167,7 +167,9 @@ export function CoverPicker({ title, consoleSystem, coverUrl, t, scope, onChange
 
           <div className="flex flex-wrap gap-2">
             <input
+              {...spatial}
               type="url"
+              data-bp-text-input="true"
               value={urlInput}
               onChange={(event) => setUrlInput(event.target.value)}
               placeholder={t('cover.url')}

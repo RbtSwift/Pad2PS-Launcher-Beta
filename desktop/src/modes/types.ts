@@ -45,4 +45,6 @@ export interface ShellProps {
   folders: string[];
   onFoldersChange: (next: string[]) => void;
   onImportPad2ps: (raw: unknown) => ImportSummary;
+  screensaverActive: boolean;
+  onScreensaverWake: () => void;
 }

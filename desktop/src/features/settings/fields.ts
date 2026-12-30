@@ -22,7 +22,7 @@ export type SectionId =
   | 'data'
   | 'about';
 
-export type FieldKind = 'segmented' | 'toggle' | 'cycle' | 'theme-gallery' | 'accent';
+export type FieldKind = 'segmented' | 'toggle' | 'cycle' | 'theme-gallery' | 'accent' | 'text';
 
 export interface FieldOption {
   value: string;
@@ -132,6 +132,79 @@ export const SETTINGS_FIELDS: FieldDef[] = [
     keywords: 'dicas botoes hints big picture rodape footer',
     get: (settings) => settings.showBpHints,
     set: (settings, value) => ({ ...settings, showBpHints: Boolean(value) }),
+  },
+  {
+    id: 'bpLayout',
+    section: 'general',
+    tab: 'bigpicture',
+    kind: 'segmented',
+    labelKey: 'setting.bpLayout',
+    descKey: 'setting.bpLayout.desc',
+    keywords: 'layout big picture cinema estantes shelves blocos tiles compacto dock',
+    options: [
+      { value: 'cinema', labelKey: 'option.layout.cinema' },
+      { value: 'shelves', labelKey: 'option.layout.shelves' },
+      { value: 'tiles', labelKey: 'option.layout.tiles' },
+      { value: 'compact', labelKey: 'option.layout.compact' },
+      { value: 'dock', labelKey: 'option.layout.dock' },
+    ],
+    get: (settings) => settings.bpLayout,
+    set: (settings, value) => ({ ...settings, bpLayout: value as AppSettings['bpLayout'] }),
+  },
+  {
+    id: 'bpBackdrop',
+    section: 'general',
+    tab: 'bigpicture',
+    kind: 'text',
+    labelKey: 'setting.bpBackdrop',
+    descKey: 'setting.bpBackdrop.desc',
+    keywords: 'arte fundo imagem backdrop background big picture url',
+    get: (settings) => settings.bpBackdrop,
+    set: (settings, value) => ({ ...settings, bpBackdrop: String(value) }),
+  },
+  {
+    id: 'screensaverEnabled',
+    section: 'general',
+    tab: 'bigpicture',
+    kind: 'toggle',
+    labelKey: 'setting.screensaverEnabled',
+    descKey: 'setting.screensaverEnabled.desc',
+    keywords: 'protecao tela descanso screensaver inatividade',
+    get: (settings) => settings.screensaverEnabled,
+    set: (settings, value) => ({ ...settings, screensaverEnabled: Boolean(value) }),
+  },
+  {
+    id: 'screensaverStyle',
+    section: 'general',
+    tab: 'bigpicture',
+    kind: 'segmented',
+    labelKey: 'setting.screensaverStyle',
+    descKey: 'setting.screensaverStyle.desc',
+    keywords: 'minimalista slideshow apresentacao protecao de tela estilo',
+    options: [
+      { value: 'minimal', labelKey: 'option.screensaver.minimal' },
+      { value: 'slideshow', labelKey: 'option.screensaver.slideshow' },
+    ],
+    get: (settings) => settings.screensaverStyle,
+    set: (settings, value) => ({
+      ...settings,
+      screensaverStyle: value as AppSettings['screensaverStyle'],
+    }),
+  },
+  {
+    id: 'screensaverMinutes',
+    section: 'general',
+    tab: 'bigpicture',
+    kind: 'segmented',
+    labelKey: 'setting.screensaverMinutes',
+    descKey: 'setting.screensaverMinutes.desc',
+    keywords: 'minutos inatividade descanso screensaver timeout',
+    options: [1, 3, 5, 10, 15, 30].map((minutes) => ({
+      value: String(minutes),
+      labelKey: `option.minutes.${minutes}`,
+    })),
+    get: (settings) => String(settings.screensaverMinutes),
+    set: (settings, value) => ({ ...settings, screensaverMinutes: Number(value) }),
   },
 
   // Aparência > Temas

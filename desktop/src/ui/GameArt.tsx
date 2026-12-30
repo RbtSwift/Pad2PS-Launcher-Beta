@@ -5,6 +5,7 @@ interface GameArtProps {
   game: Game;
   className?: string;
   showTitle?: boolean;
+  variant?: 'portrait' | 'wide';
 }
 
 function getInitials(title: string): string {
@@ -16,7 +17,12 @@ function getInitials(title: string): string {
     .join('');
 }
 
-export function GameArt({ game, className = '', showTitle = true }: GameArtProps) {
+export function GameArt({
+  game,
+  className = '',
+  showTitle = true,
+  variant = 'portrait',
+}: GameArtProps) {
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
@@ -29,7 +35,7 @@ export function GameArt({ game, className = '', showTitle = true }: GameArtProps
     <div
       className={`relative overflow-hidden rounded-2xl border border-white/10 shadow-2xl ${className}`}
       style={{
-        aspectRatio: '2 / 3',
+        aspectRatio: variant === 'wide' ? '16 / 9' : '2 / 3',
         background: `linear-gradient(150deg, ${game.accent} 0%, ${game.accent2} 46%, #08080d 100%)`,
       }}
     >
@@ -40,7 +46,7 @@ export function GameArt({ game, className = '', showTitle = true }: GameArtProps
           loading="lazy"
           draggable={false}
           onError={() => setFailed(true)}
-          className="absolute inset-0 h-full w-full object-cover"
+          className={`absolute inset-0 h-full w-full ${variant === 'wide' ? 'object-contain' : 'object-cover'}`}
         />
       ) : (
         <>

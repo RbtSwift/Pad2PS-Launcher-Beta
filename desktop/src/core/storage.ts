@@ -1,5 +1,6 @@
 import type {
   AppSettings,
+  BigPictureLayout,
   ControllerButtonMap,
   ControllerLayout,
   CoverSize,
@@ -10,6 +11,7 @@ import type {
   Language,
   LauncherMode,
   Platform,
+  ScreensaverStyle,
   StartRoute,
   UiDensity,
 } from '@/core/models';
@@ -49,6 +51,11 @@ export const DEFAULT_SETTINGS: AppSettings = {
   showClock: true,
   showBpHints: true,
   autoFullscreen: true,
+  bpLayout: 'cinema',
+  bpBackdrop: '',
+  screensaverEnabled: false,
+  screensaverStyle: 'minimal',
+  screensaverMinutes: 5,
   controllerLayout: 'auto',
   buttonMap: { ...DEFAULT_BUTTON_MAP },
 };
@@ -80,6 +87,20 @@ function isControllerLayout(value: unknown): value is ControllerLayout {
     value === 'xbox' ||
     value === 'nintendo'
   );
+}
+
+function isBigPictureLayout(value: unknown): value is BigPictureLayout {
+  return (
+    value === 'cinema' ||
+    value === 'shelves' ||
+    value === 'tiles' ||
+    value === 'compact' ||
+    value === 'dock'
+  );
+}
+
+function isScreensaverStyle(value: unknown): value is ScreensaverStyle {
+  return value === 'minimal' || value === 'slideshow';
 }
 
 export function isHexColor(value: unknown): value is string {
@@ -133,6 +154,15 @@ export function normalizeSettings(candidate: unknown): AppSettings {
   if (typeof raw.showClock === 'boolean') settings.showClock = raw.showClock;
   if (typeof raw.showBpHints === 'boolean') settings.showBpHints = raw.showBpHints;
   if (typeof raw.autoFullscreen === 'boolean') settings.autoFullscreen = raw.autoFullscreen;
+  if (isBigPictureLayout(raw.bpLayout)) settings.bpLayout = raw.bpLayout;
+  if (typeof raw.bpBackdrop === 'string') settings.bpBackdrop = raw.bpBackdrop.trim().slice(0, 2048);
+  if (typeof raw.screensaverEnabled === 'boolean') {
+    settings.screensaverEnabled = raw.screensaverEnabled;
+  }
+  if (isScreensaverStyle(raw.screensaverStyle)) settings.screensaverStyle = raw.screensaverStyle;
+  if ([1, 3, 5, 10, 15, 30].includes(Number(raw.screensaverMinutes))) {
+    settings.screensaverMinutes = Number(raw.screensaverMinutes);
+  }
   if (isControllerLayout(raw.controllerLayout)) {
     settings.controllerLayout = raw.controllerLayout;
   }

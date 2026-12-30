@@ -370,6 +370,8 @@ export function SettingsScreen({
             />
             <input
               type="search"
+              data-spatial="true"
+              data-bp-text-input="true"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder={t('settings.search')}
@@ -650,6 +652,21 @@ interface FieldControlProps {
 }
 
 function FieldControl({ field, value, label, t, settings, onChange }: FieldControlProps) {
+  if (field.kind === 'text') {
+    return (
+      <input
+        type="url"
+        data-spatial="true"
+        data-bp-text-input="true"
+        value={stringValue(value)}
+        aria-label={label}
+        placeholder="https://"
+        onChange={(event) => onChange(field.set(settings, event.target.value))}
+        className="w-full min-w-0 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-deep)]/60 px-3 py-2.5 text-sm text-[var(--text-primary)] outline-none placeholder:text-[var(--text-secondary)]/60 focus:border-[var(--accent)] sm:max-w-xl"
+      />
+    );
+  }
+
   if (field.kind === 'theme-gallery') {
     return <ThemeGallery settings={settings} t={t} onChange={onChange} />;
   }
@@ -1209,6 +1226,8 @@ function FoldersPanel({
         ) : (
           <>
             <input
+              data-spatial="true"
+              data-bp-text-input="true"
               type="text"
               value={pathInput}
               onChange={(event) => setPathInput(event.target.value)}

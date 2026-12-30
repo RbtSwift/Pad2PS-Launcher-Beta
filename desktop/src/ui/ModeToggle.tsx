@@ -17,10 +17,12 @@ export function ModeToggle({ mode, label, onToggle, variant = 'desktop' }: ModeT
         type="button"
         onClick={onToggle}
         data-spatial="true"
+        aria-label={label}
+        title={label}
         className="bp-tab flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white backdrop-blur-md hover:bg-white/15"
       >
         <Icon size={17} />
-        <span>{label}</span>
+        <span className="hidden xl:inline">{label}</span>
       </button>
     );
   }

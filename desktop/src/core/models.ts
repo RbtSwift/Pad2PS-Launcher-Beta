@@ -29,6 +29,10 @@ export type CoverSize = 'small' | 'medium' | 'large';
 
 export type UiDensity = 'comfortable' | 'compact';
 
+export type BigPictureLayout = 'cinema' | 'shelves' | 'tiles' | 'compact' | 'dock';
+
+export type ScreensaverStyle = 'minimal' | 'slideshow';
+
 export type ControllerLayout = 'auto' | 'playstation' | 'xbox' | 'nintendo';
 
 export interface ControllerButtonMap {
@@ -160,6 +164,11 @@ export interface AppSettings {
   showClock: boolean;
   showBpHints: boolean;
   autoFullscreen: boolean;
+  bpLayout: BigPictureLayout;
+  bpBackdrop: string;
+  screensaverEnabled: boolean;
+  screensaverStyle: ScreensaverStyle;
+  screensaverMinutes: number;
   controllerLayout: ControllerLayout;
   buttonMap: ControllerButtonMap;
 }
