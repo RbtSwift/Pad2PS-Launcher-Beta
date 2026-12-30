@@ -712,6 +712,8 @@ function resolveLaunch(spec, platform = process.platform) {
     command: fullLine,
     args: [],
     tracked: !handoff,
+    // Sem shell: true, o Node tenta abrir a linha inteira como um executável.
+    shell: true,
     cwd: workingDir,
   };
 }
