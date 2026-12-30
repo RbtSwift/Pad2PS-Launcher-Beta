@@ -11,6 +11,7 @@ Reconstrução do **Pad2PS Launcher** do zero, com inspiração no [Irori](https
 ## Documentos
 
 - [Plano em fases](docs/PLANO-FASES.md) — o que será feito em cada etapa e o que já existe.
+- [Análise comparativa](docs/ANALISE-COMPARATIVA.md) — o que foi encontrado no Pad2PS Launcher 1.0.20 e no Irori 1.7.x.
 
 ## Créditos
 

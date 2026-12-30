@@ -32,15 +32,17 @@ Os dois modos usam a mesma biblioteca, as mesmas configurações e os mesmos dad
 - Configurações em 6 categorias: Aparência & Temas, Controle & Atalhos, Integrações, Biblioteca & Dados, Sobre & Legal, Energia & Web Pad2PS.
 - Versão Android com RetroAchievements (API já implementada em `retroAchievements.ts`).
 
-### Irori (1.7.1, Rust + GPUI)
+### Irori (1.7.x, Rust + GPUI)
+
+A análise completa está em [ANALISE-COMPARATIVA.md](ANALISE-COMPARATIVA.md).
 
 Pontos que queremos levar como ideia:
 
 - **Modo Desktop e Big Screen** no mesmo app, abertura pelo botão Guide, `Ctrl+Shift+B` ou `--big-screen`.
 - **Big Screen** com vários layouts de início (Cinema, Shelves, Tiles, Compact, Showcase, Dock, Crossbar, Wall), foco espacial, sons de navegação, capas largas sem corte, trailers, música de tema, proteção de tela.
 - **Configurações** muito organizadas:
-  - barra lateral com grupos (Preferências, Preparação, Dados, Sistema);
-  - seções: Geral, Aparência, Controle, Padrões de Jogo, HUD de desempenho, Emuladores, Complementos, Mídia, Armazenamento, Backup, Avançado, Logs, Sobre;
+  - barra lateral com grupos (Preferências, Contas e ferramentas, Dados, Sistema);
+  - seções: Geral, Aparência, Controle, Padrões de Jogo, Overlay de FPS, Mídia, Saves, Armazenamento, Backup, Avançado, Logs, Sobre;
   - abas horizontais dentro das seções (ex.: Geral → App, Biblioteca, Big Picture, Downloads, Integrações);
   - busca dentro das configurações e catálogo de comandos (`Ctrl+K`);
   - destaque de opções alteradas em relação ao padrão;
